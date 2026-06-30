@@ -841,8 +841,8 @@ var RECEIPT_CSS = `
     --maroon-deep: #3F0F1A;
     --brass: #9C7A3C;
     --brass-light: #C7A85E;
-    --ink: #2B2622;
-    --ink-soft: #5A5048;
+    --ink: #1A1612;
+    --ink-soft: #3D362F;
     --parchment: #FBF8F2;
     --parchment-deep: #F4EEE1;
     --hairline: #D8C79A;
@@ -1295,8 +1295,9 @@ var RECEIPT_CSS = `
   }
 
   .terms-text {
-    font-size: 6.7px;
-    color: var(--ink-soft);
+    font-size: 7.2px;
+    color: var(--ink);
+    font-weight: 500;
     line-height: 1.55;
   }
 
@@ -1340,6 +1341,42 @@ var RECEIPT_CSS = `
   @media print {
     body { background: #fff; padding: 0; }
     .receipt { border: 1.5px solid var(--maroon); margin: 0; }
+  }
+
+  /* DARK PRINT VISIBILITY OVERRIDES */
+  .field-value, .value-line {
+    color: var(--ink) !important;
+    font-weight: 600 !important;
+  }
+  .info-field label, .loan-field label {
+    color: #2A241E !important;
+    font-weight: 700 !important;
+  }
+  .items-table td {
+    color: var(--ink) !important;
+    font-weight: 600 !important;
+  }
+  .meta-row {
+    color: var(--ink) !important;
+  }
+  .meta-row b {
+    font-weight: 700 !important;
+  }
+  .amount-box .words {
+    color: #F4EEE1 !important;
+    font-weight: 600 !important;
+  }
+  .declaration {
+    color: var(--ink) !important;
+    font-weight: 500 !important;
+  }
+  .sig-box {
+    color: var(--ink) !important;
+    font-weight: 500 !important;
+  }
+  .footer {
+    color: var(--ink) !important;
+    font-weight: 500 !important;
   }
 `;
 
@@ -1546,9 +1583,85 @@ function printClosingReceipt(loan) {
 function openPrintWindow(title, bodyHtml) {
   var w = window.open('', '_blank');
   var doc = '<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8">' +
-    '<title>' + title + '</title><style>' + RECEIPT_CSS + '</style></head>' +
-    '<body><div class="receipt">' + bodyHtml + '</div>' +
-    '<script>window.onload=function(){setTimeout(function(){window.print();},400);};</script>' +
+    '<title>' + title + '</title><style>' + RECEIPT_CSS + `
+    @page { size: A4; margin: 0; }
+    body { margin: 0; background: #fff; }
+    .copy-stage {
+      width: 210mm;
+      height: 148.5mm;
+      overflow: hidden;
+      position: relative;
+      box-sizing: border-box;
+    }
+    .copy-stage:first-of-type {
+      border-bottom: 2px dashed #888;
+    }
+    .copy-stage .receipt {
+      border: none;
+      min-height: 0;
+      width: 210mm;
+    }
+    .copy-badge {
+      position: absolute;
+      top: 2mm; right: 4mm;
+      font-family: 'Inter', sans-serif;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #fff;
+      background: var(--maroon);
+      padding: 2px 8px;
+      border-radius: 3px;
+      z-index: 10;
+      text-transform: uppercase;
+    }
+    .cut-marker {
+      position: absolute;
+      left: 50%; transform: translateX(-50%);
+      font-family: 'Inter', sans-serif;
+      font-size: 7px;
+      color: #888;
+    }
+    ` + '</style></head><body>' +
+    '<div class="copy-stage" id="copyA"><div class="copy-badge">ग्राहक प्रत / Customer Copy</div><div class="receipt">' + bodyHtml + '</div></div>' +
+    '<div class="cut-marker" style="top:148mm;">&#9986; - - - - - - - - - - CUT HERE - - - - - - - - - - &#9986;</div>' +
+    '<div class="copy-stage" id="copyB"><div class="copy-badge">दुकान प्रत / Shop Copy (Office)</div><div class="receipt">' + bodyHtml + '</div></div>' +
+    `<script>
+      (function() {
+        function pxScale(cssText, factor) {
+          return cssText.replace(/(\\d+(?:\\.\\d+)?)px/g, function(m, val) {
+            var n = Math.max(parseFloat(val) * factor, 0.5);
+            return (Math.round(n * 100) / 100) + 'px';
+          });
+        }
+        function measureNaturalHeight() {
+          var r = document.querySelector('#copyA .receipt');
+          r.style.transform = 'none';
+          return r.scrollHeight;
+        }
+        window.onload = function() {
+          try {
+            var targetStyle = null;
+            var styleEls = document.querySelectorAll('style');
+            for (var i = 0; i < styleEls.length; i++) {
+              if (styleEls[i].textContent.indexOf('--maroon') !== -1) { targetStyle = styleEls[i]; break; }
+            }
+            if (!targetStyle) { setTimeout(function(){ window.print(); }, 300); return; }
+            var originalCss = targetStyle.textContent;
+            var targetHeightPx = 148.5 * 3.7795275591; // mm to px at 96dpi
+            var lo = 0.4, hi = 1.0, bestCss = originalCss;
+            for (var iter = 0; iter < 10; iter++) {
+              var mid = (lo + hi) / 2;
+              targetStyle.textContent = pxScale(originalCss, mid);
+              var h = measureNaturalHeight();
+              if (h > targetHeightPx - 12) { hi = mid; } else { lo = mid; bestCss = targetStyle.textContent; }
+            }
+            targetStyle.textContent = bestCss;
+          } catch (e) { /* fallback: print as-is */ }
+          setTimeout(function() { window.print(); }, 350);
+        };
+      })();
+    <\/script>` +
     '</body></html>';
   w.document.open();
   w.document.write(doc);
