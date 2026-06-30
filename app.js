@@ -129,6 +129,8 @@ document.querySelectorAll('.nav-item').forEach(function (item) {
     document.getElementById('page-' + item.dataset.page).classList.add('active');
     if (item.dataset.page === 'records') renderRecordsTable();
     if (item.dataset.page === 'closeloan') renderCloseSearchTable('');
+    if (item.dataset.page === 'payment') renderPaySearchTable('');
+    if (item.dataset.page === 'ledger') renderLedgerSearchTable('');
   });
 });
 
@@ -550,13 +552,22 @@ function selectLoanForClosing(id) {
   var today = todayStr();
   document.getElementById('cl-days').value = daysBetween(d.loanDate, today) + ' days';
   document.getElementById('cl-closedate').value = today;
-  document.getElementById('cl-principal').value = d.loanAmount;
+
+  var alreadyPaid = totalPaid(d);
+  document.getElementById('cl-already-paid').value = fmtMoney(alreadyPaid);
 
   var days = daysBetween(d.loanDate, today);
   var months = Math.max(1, Math.ceil(days / 30));
   var interest = Math.round(d.loanAmount * (d.interestRate / 100) * months);
+  var totalDue = Number(d.loanAmount) + interest - alreadyPaid;
+  if (totalDue < 0) totalDue = 0;
+
+  document.getElementById('cl-principal').value = d.loanAmount;
   document.getElementById('cl-interest').value = interest;
   document.getElementById('cl-penalty').value = 0;
+  if (alreadyPaid > 0) {
+    toast('टीप: या कर्जावर आधीच ' + fmtMoney(alreadyPaid) + ' भरणा झाला आहे — रक्कम समायोजित करा / Already paid ' + fmtMoney(alreadyPaid) + ' — please adjust amounts accordingly');
+  }
   updateCloseTotal();
   document.getElementById('cl-detail-panel').scrollIntoView({ behavior: 'smooth' });
 }
@@ -772,7 +783,7 @@ function loadDashboardStats() {
       var d = child.val();
       d.id = child.key;
       recent.push(d);
-      if (d.status === 'active') { active++; outstanding += Number(d.loanAmount) || 0; }
+      if (d.status === 'active') { active++; outstanding += (Number(d.loanAmount) || 0) - totalPaid(d); }
       else { closed++; }
       if (d.loanDate === todayStrV) today++;
     });
@@ -1542,4 +1553,298 @@ function openPrintWindow(title, bodyHtml) {
   w.document.open();
   w.document.write(doc);
   w.document.close();
+}
+
+/* ============================================================
+   RECEIVE PAYMENT MODULE
+   ============================================================ */
+var selectedPayLoanId = null;
+
+function renderPaySearchTable(query) {
+  query = (query || '').toLowerCase();
+  var tbody = document.getElementById('pay-search-tbody');
+  tbody.innerHTML = '';
+  db.ref('loans').orderByChild('status').equalTo('active').once('value').then(function (snap) {
+    var rows = [];
+    snap.forEach(function (child) {
+      var d = child.val();
+      d.id = child.key;
+      allLoans[child.key] = d;
+      var hay = (d.receiptNo + ' ' + d.customerName + ' ' + d.mobile).toLowerCase();
+      if (!query || hay.indexOf(query) !== -1) rows.push(d);
+    });
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No active loans found</td></tr>';
+      return;
+    }
+    rows.forEach(function (d) {
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + d.receiptNo + '</td>' +
+        '<td>' + d.customerName + '</td>' +
+        '<td>' + d.mobile + '</td>' +
+        '<td>' + fmtMoney(d.loanAmount) + '</td>' +
+        '<td>' + fmtDateDMY(d.loanDate) + '</td>' +
+        '<td><button class="btn btn-sm btn-outline" data-id="' + d.id + '">Select</button></td>';
+      tr.querySelector('button').addEventListener('click', function () { selectLoanForPayment(d.id); });
+      tbody.appendChild(tr);
+    });
+  });
+}
+document.getElementById('pay-search').addEventListener('input', function () { renderPaySearchTable(this.value); });
+
+function paymentsArray(loan) {
+  if (!loan.payments) return [];
+  if (Array.isArray(loan.payments)) return loan.payments.filter(Boolean);
+  var arr = [];
+  for (var k in loan.payments) { arr.push(loan.payments[k]); }
+  return arr;
+}
+
+function totalPaid(loan) {
+  return paymentsArray(loan).reduce(function (sum, p) { return sum + (Number(p.amount) || 0); }, 0);
+}
+
+function selectLoanForPayment(id) {
+  var d = allLoans[id];
+  if (!d) return;
+  selectedPayLoanId = id;
+  document.getElementById('pay-detail-panel').style.display = 'block';
+  document.getElementById('pay-selected-receipt').textContent = d.receiptNo + ' — ' + d.customerName;
+  document.getElementById('pay-orig-amount').value = fmtMoney(d.loanAmount);
+  document.getElementById('pay-orig-date').value = fmtDateDMY(d.loanDate);
+  document.getElementById('pay-total-paid').value = fmtMoney(totalPaid(d));
+  document.getElementById('pay-date').value = todayStr();
+  document.getElementById('pay-amount').value = '';
+  document.getElementById('pay-note').value = '';
+
+  var pays = paymentsArray(d);
+  var box = document.getElementById('pay-history-box');
+  if (pays.length === 0) {
+    box.innerHTML = '<div style="font-size:12px; color:var(--ink-soft);">No payments recorded yet for this loan.</div>';
+  } else {
+    pays.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    var html = '<div style="font-size:12px; font-weight:600; color:var(--maroon); margin-bottom:6px;">Payment History (' + pays.length + ')</div>';
+    html += '<table class="records"><thead><tr><th>Receipt</th><th>Date</th><th>Type</th><th>Mode</th><th>Amount</th></tr></thead><tbody>';
+    pays.forEach(function (p) {
+      html += '<tr><td>' + p.receiptNo + '</td><td>' + fmtDateDMY(p.date) + '</td><td>' + p.type + '</td><td>' + p.mode + '</td><td>' + fmtMoney(p.amount) + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    box.innerHTML = html;
+  }
+  document.getElementById('pay-detail-panel').scrollIntoView({ behavior: 'smooth' });
+}
+
+document.getElementById('pay-cancel').addEventListener('click', function () {
+  selectedPayLoanId = null;
+  document.getElementById('pay-detail-panel').style.display = 'none';
+});
+
+document.getElementById('pay-save').addEventListener('click', function () {
+  if (!selectedPayLoanId) { toast('कृपया कर्ज निवडा / Select a loan first'); return; }
+  var loan = allLoans[selectedPayLoanId];
+  var amount = Number(document.getElementById('pay-amount').value);
+  if (!amount || amount <= 0) { toast('कृपया रक्कम टाका / Enter a valid amount'); return; }
+
+  getNextReceiptNo('payment_receipt', 'PR', function (receiptNo) {
+    var payment = {
+      receiptNo: receiptNo,
+      date: document.getElementById('pay-date').value || todayStr(),
+      amount: amount,
+      type: document.getElementById('pay-type').value,
+      mode: document.getElementById('pay-mode').value,
+      note: document.getElementById('pay-note').value.trim(),
+      createdAt: Date.now()
+    };
+    var payRef = db.ref('loans/' + selectedPayLoanId + '/payments').push();
+    payRef.set(payment).then(function () {
+      if (!loan.payments) loan.payments = {};
+      loan.payments[payRef.key] = payment;
+      toast('पेमेंट सेव्ह झाले / Payment saved: ' + receiptNo);
+      showPrintModal('Payment Recorded — ' + receiptNo,
+        '₹' + amount.toLocaleString('en-IN') + ' received from ' + loan.customerName + '.',
+        function () { printPaymentReceipt(loan, payment); });
+      selectLoanForPayment(selectedPayLoanId); // refresh history
+      loadDashboardStats();
+    }).catch(function (err) { toast('Error saving payment: ' + err.message); });
+  });
+});
+
+/* ============================================================
+   PAYMENT RECEIPT PRINT TEMPLATE
+   ============================================================ */
+function printPaymentReceipt(loan, payment) {
+  var totalPaidSoFar = totalPaid(loan);
+  var bodyHtml = headerHtml() + `
+  <div class="receipt-title-bar">
+    <div class="mr">पेमेंट पावती</div>
+    <div class="en">Payment Receipt</div>
+    <div class="rule"></div>
+  </div>
+  <div class="meta-row">
+    <div><b>पावती क्र. / Receipt No.:</b> ` + payment.receiptNo + `</div>
+    <div><b>दिनांक / Date:</b> ` + fmtDateDMY(payment.date) + `</div>
+    <div><b>संदर्भ कर्ज / Against Loan:</b> ` + loan.receiptNo + `</div>
+  </div>
+  <div class="section-title">ग्राहक माहिती<span class="en">Customer Details</span></div>
+  <div class="info-grid">
+    <div class="info-field"><label>ग्राहकाचे नाव / Customer Name</label><span class="field-value">` + escapeHtml(loan.customerName) + `</span></div>
+    <div class="info-field"><label>मोबाईल नंबर / Mobile No.</label><span class="field-value">` + escapeHtml(loan.mobile) + `</span></div>
+  </div>
+  <div class="section-title">पेमेंट तपशील<span class="en">Payment Details</span></div>
+  <div class="loan-box">
+    <div class="loan-field"><label>पेमेंट प्रकार / Payment Type</label><span class="value-line">` + payment.type + `</span></div>
+    <div class="loan-field"><label>पेमेंट पद्धत / Payment Mode</label><span class="value-line">` + payment.mode + `</span></div>
+    <div class="loan-field"><label>मूळ कर्ज रक्कम / Original Loan Amount</label><span class="value-line">₹ ` + Number(loan.loanAmount).toLocaleString('en-IN') + `</span></div>
+    <div class="loan-field"><label>आजपर्यंत एकूण भरणा / Total Paid Till Date</label><span class="value-line">₹ ` + totalPaidSoFar.toLocaleString('en-IN') + `</span></div>
+  </div>
+  ` + (payment.note ? '<div class="declaration" style="margin-top:0; padding-top:0; border-top:none; text-align:left;"><strong>टीप / Note:</strong> ' + escapeHtml(payment.note) + '</div>' : '') + `
+  <div class="amount-box">
+    <div class="label">स्वीकृत रक्कम &nbsp;&middot;&nbsp; Amount Received</div>
+    <div class="amount">₹ ` + Number(payment.amount).toLocaleString('en-IN') + `</div>
+    <div class="words">अक्षरी / In Words: ` + numberToWordsIN(payment.amount) + `</div>
+  </div>
+  <div class="sig-section">
+    <div class="sig-box"><div class="mr">ग्राहकाची सही</div>Customer Signature</div>
+    <div class="sig-box"><div class="mr">अधिकृत सही व शिक्का</div>Authorized Sign &amp; Stamp<br><strong>JKG Finance and Services</strong></div>
+  </div>
+  <div class="declaration" style="margin-top:14px;">हे पेमेंट कर्ज खाते क्र. ` + loan.receiptNo + ` विरुद्ध जमा करण्यात आले आहे. कर्ज खाते अद्याप सक्रिय आहे (बंद नाही).</div>
+  ` + footerHtml();
+
+  openPrintWindow('Payment Receipt - ' + payment.receiptNo, bodyHtml);
+}
+
+/* ============================================================
+   CUSTOMER LEDGER MODULE
+   ============================================================ */
+function renderLedgerSearchTable(query) {
+  query = (query || '').toLowerCase();
+  var tbody = document.getElementById('ledger-search-tbody');
+  tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Loading...</td></tr>';
+  db.ref('loans').once('value').then(function (snap) {
+    var rows = [];
+    snap.forEach(function (child) {
+      var d = child.val();
+      d.id = child.key;
+      allLoans[child.key] = d;
+      var hay = (d.receiptNo + ' ' + d.customerName + ' ' + d.mobile).toLowerCase();
+      if (!query || hay.indexOf(query) !== -1) rows.push(d);
+    });
+    rows.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    tbody.innerHTML = '';
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No records found</td></tr>';
+      return;
+    }
+    rows.forEach(function (d) {
+      var badge = d.status === 'active' ? '<span class="badge active">Active</span>' : '<span class="badge closed">Closed</span>';
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + d.receiptNo + '</td><td>' + d.customerName + '</td><td>' + d.mobile + '</td>' +
+        '<td>' + fmtMoney(d.loanAmount) + '</td><td>' + fmtDateDMY(d.loanDate) + '</td><td>' + badge + '</td>' +
+        '<td><button class="btn btn-sm btn-outline" data-id="' + d.id + '">View Ledger</button></td>';
+      tr.querySelector('button').addEventListener('click', function () { showLedgerDetail(d.id); });
+      tbody.appendChild(tr);
+    });
+  });
+}
+document.getElementById('ledger-search').addEventListener('input', function () { renderLedgerSearchTable(this.value); });
+
+function showLedgerDetail(id) {
+  var d = allLoans[id];
+  if (!d) return;
+  var entries = [];
+  entries.push({ date: d.loanDate, particulars: 'कर्ज वितरण / Loan Disbursed (' + d.receiptNo + ')', debit: Number(d.loanAmount), credit: 0 });
+
+  var pays = paymentsArray(d);
+  pays.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+  pays.forEach(function (p) {
+    var label = p.type + ' Payment (' + p.receiptNo + ', ' + p.mode + ')';
+    if (p.type === 'TopUp') {
+      entries.push({ date: p.date, particulars: 'टॉप-अप / ' + label, debit: Number(p.amount), credit: 0 });
+    } else {
+      entries.push({ date: p.date, particulars: label, debit: 0, credit: Number(p.amount) });
+    }
+  });
+
+  if (d.status === 'closed' && d.closing) {
+    var c = d.closing;
+    entries.push({
+      date: c.closingDate,
+      particulars: 'अंतिम समझोता / Full & Final Settlement (' + c.closingReceiptNo + ') — Principal ₹' + Number(c.principalPaid).toLocaleString('en-IN') + ' + Interest ₹' + Number(c.interestPaid).toLocaleString('en-IN') + (c.penalty ? ' + Penalty ₹' + Number(c.penalty).toLocaleString('en-IN') : ''),
+      debit: 0,
+      credit: Number(c.totalReceived)
+    });
+  }
+
+  entries.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+
+  var balance = 0;
+  var rowsHtml = '';
+  entries.forEach(function (e) {
+    balance += e.debit - e.credit;
+    rowsHtml += '<tr><td>' + fmtDateDMY(e.date) + '</td><td>' + e.particulars + '</td>' +
+      '<td style="text-align:right;">' + (e.debit ? Number(e.debit).toLocaleString('en-IN') : '—') + '</td>' +
+      '<td style="text-align:right;">' + (e.credit ? Number(e.credit).toLocaleString('en-IN') : '—') + '</td>' +
+      '<td style="text-align:right; font-weight:600;">' + fmtMoney(balance) + '</td></tr>';
+  });
+
+  var totalPaid_ = totalPaid(d);
+  var statusBadge = d.status === 'active' ? '<span class="badge active">Active</span>' : '<span class="badge closed">Closed</span>';
+
+  var html = '<div class="panel">' +
+    '<h3>' + d.customerName + ' — ' + d.receiptNo + ' ' + statusBadge + '</h3>' +
+    '<div class="cards" style="grid-template-columns:repeat(3,1fr); margin-bottom:14px;">' +
+    '<div class="card accent"><div class="label">Loan Amount</div><div class="value" style="font-size:18px;">' + fmtMoney(d.loanAmount) + '</div></div>' +
+    '<div class="card accent"><div class="label">Total Paid</div><div class="value" style="font-size:18px;">' + fmtMoney(totalPaid_) + '</div></div>' +
+    '<div class="card accent"><div class="label">Current Balance</div><div class="value" style="font-size:18px;">' + fmtMoney(balance) + '</div></div>' +
+    '</div>' +
+    '<table class="records"><thead><tr><th>Date</th><th>Particulars</th><th style="text-align:right;">Debit (₹)</th><th style="text-align:right;">Credit (₹)</th><th style="text-align:right;">Balance (₹)</th></tr></thead>' +
+    '<tbody>' + rowsHtml + '</tbody></table>' +
+    '<div class="actions-row" style="justify-content:flex-start; margin-top:14px;">' +
+    '<button class="btn btn-outline btn-sm" id="ledger-print-btn">🖨️ Print Ledger</button>' +
+    '</div>' +
+    '</div>';
+
+  document.getElementById('ledger-detail').innerHTML = html;
+  document.getElementById('ledger-detail').scrollIntoView({ behavior: 'smooth' });
+
+  document.getElementById('ledger-print-btn').addEventListener('click', function () {
+    printLedger(d, entries, balance, totalPaid_);
+  });
+}
+
+function printLedger(loan, entries, balance, totalPaid_) {
+  var rowsHtml = '';
+  var running = 0;
+  entries.forEach(function (e) {
+    running += e.debit - e.credit;
+    rowsHtml += '<tr><td>' + fmtDateDMY(e.date) + '</td><td style="text-align:left;">' + e.particulars + '</td>' +
+      '<td>' + (e.debit ? Number(e.debit).toLocaleString('en-IN') : '—') + '</td>' +
+      '<td>' + (e.credit ? Number(e.credit).toLocaleString('en-IN') : '—') + '</td>' +
+      '<td>' + Number(running).toLocaleString('en-IN') + '</td></tr>';
+  });
+
+  var bodyHtml = headerHtml() + `
+  <div class="receipt-title-bar">
+    <div class="mr">ग्राहक खातेवही</div>
+    <div class="en">Customer Ledger Statement</div>
+    <div class="rule"></div>
+  </div>
+  <div class="meta-row">
+    <div><b>कर्ज क्र. / Loan Receipt:</b> ` + loan.receiptNo + `</div>
+    <div><b>ग्राहक / Customer:</b> ` + escapeHtml(loan.customerName) + `</div>
+    <div><b>मोबाईल / Mobile:</b> ` + escapeHtml(loan.mobile) + `</div>
+  </div>
+  <table class="items-table">
+    <thead><tr><th>दिनांक<br>Date</th><th style="text-align:left;">तपशील<br>Particulars</th><th>डेबिट (₹)<br>Debit</th><th>क्रेडिट (₹)<br>Credit</th><th>शिल्लक (₹)<br>Balance</th></tr></thead>
+    <tbody>` + rowsHtml + `</tbody>
+  </table>
+  <div class="amount-box">
+    <div class="label">सद्य शिल्लक &nbsp;&middot;&nbsp; Current Outstanding Balance</div>
+    <div class="amount">₹ ` + Number(balance).toLocaleString('en-IN') + `</div>
+  </div>
+  ` + footerHtml();
+
+  openPrintWindow('Ledger - ' + loan.receiptNo, bodyHtml);
 }

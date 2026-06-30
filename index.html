@@ -155,7 +155,9 @@
     </div>
     <div class="nav-item active" data-page="dashboard">📊 <span class="lbl">Dashboard</span></div>
     <div class="nav-item" data-page="newloan">➕ <span class="lbl">New Gold Loan</span></div>
+    <div class="nav-item" data-page="payment">💰 <span class="lbl">Receive Payment</span></div>
     <div class="nav-item" data-page="closeloan">🔁 <span class="lbl">Close / Vasuli</span></div>
+    <div class="nav-item" data-page="ledger">📒 <span class="lbl">Customer Ledger</span></div>
     <div class="nav-item" data-page="records">📁 <span class="lbl">All Records</span></div>
     <div class="nav-item" data-page="customers">👤 <span class="lbl">Customer Search</span></div>
   </div>
@@ -274,6 +276,78 @@
       </div>
     </div>
 
+    <!-- RECEIVE PAYMENT -->
+    <div class="page" id="page-payment">
+      <h1 class="page-title">पेमेंट स्वीकृती</h1>
+      <div class="page-sub">Receive Payment — Interest / Partial Principal (loan stays active)</div>
+
+      <div class="panel">
+        <h3>सक्रिय कर्ज शोधा / Search Active Loan</h3>
+        <div class="search-bar">
+          <input id="pay-search" placeholder="Search by Receipt No / Mobile / Customer Name">
+        </div>
+        <table class="records" id="pay-search-table">
+          <thead><tr><th>Receipt No.</th><th>Customer</th><th>Mobile</th><th>Loan Amt</th><th>Date</th><th></th></tr></thead>
+          <tbody id="pay-search-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel" id="pay-detail-panel" style="display:none;">
+        <h3>निवडलेले कर्ज / Selected Loan: <span id="pay-selected-receipt" style="color:var(--brass);"></span></h3>
+        <div class="form-grid cols3">
+          <div class="field"><label>Loan Amount</label><input id="pay-orig-amount" type="text" readonly></div>
+          <div class="field"><label>Loan Date</label><input id="pay-orig-date" type="text" readonly></div>
+          <div class="field"><label>Total Already Paid</label><input id="pay-total-paid" type="text" readonly></div>
+        </div>
+
+        <div id="pay-history-box" style="margin:12px 0;"></div>
+        <hr style="margin:14px 0; border-color:var(--hairline-soft);">
+
+        <div class="form-grid cols3">
+          <div class="field"><label>Payment Date</label><input id="pay-date" type="date"></div>
+          <div class="field"><label>Payment Amount (₹)</label><input id="pay-amount" type="number" min="0"></div>
+          <div class="field">
+            <label>Payment Type</label>
+            <select id="pay-type">
+              <option value="Interest">Interest Payment / व्याज भरणा</option>
+              <option value="Principal">Partial Principal / अंशतः मुद्दल</option>
+              <option value="Mixed">Interest + Principal / व्याज + मुद्दल</option>
+              <option value="TopUp">Top-up Given / अतिरिक्त कर्ज</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Payment Mode</label>
+            <select id="pay-mode">
+              <option value="Cash">Cash / रोख</option>
+              <option value="Online/UPI">Online / UPI</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cheque">Cheque</option>
+            </select>
+          </div>
+          <div class="field full"><label>Note (optional)</label><input id="pay-note" type="text"></div>
+        </div>
+
+        <div class="actions-row">
+          <button class="btn btn-outline" id="pay-cancel" type="button">Cancel</button>
+          <button class="btn btn-primary" id="pay-save">💾 Save Payment &amp; Print Receipt</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEDGER -->
+    <div class="page" id="page-ledger">
+      <h1 class="page-title">Customer Ledger</h1>
+      <div class="page-sub">Full transaction history per loan — Loan Disbursed, Payments Received, Closing</div>
+      <div class="search-bar">
+        <input id="ledger-search" placeholder="Search by Receipt No / Mobile / Customer Name">
+      </div>
+      <table class="records" id="ledger-search-table">
+        <thead><tr><th>Receipt No.</th><th>Customer</th><th>Mobile</th><th>Loan Amt</th><th>Date</th><th>Status</th><th></th></tr></thead>
+        <tbody id="ledger-search-tbody"></tbody>
+      </table>
+      <div id="ledger-detail" style="margin-top:18px;"></div>
+    </div>
+
     <!-- CLOSE LOAN -->
     <div class="page" id="page-closeloan">
       <h1 class="page-title">वसुली / कर्ज खाते बंद पावती</h1>
@@ -296,6 +370,7 @@
           <div class="field"><label>Original Loan Amount</label><input id="cl-orig-amount" type="text" readonly></div>
           <div class="field"><label>Loan Date</label><input id="cl-orig-date" type="text" readonly></div>
           <div class="field"><label>Days Elapsed</label><input id="cl-days" type="text" readonly></div>
+          <div class="field"><label>Already Paid (via Receive Payment)</label><input id="cl-already-paid" type="text" readonly></div>
         </div>
         <hr style="margin:14px 0; border-color:var(--hairline-soft);">
         <div class="form-grid cols3">
