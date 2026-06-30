@@ -128,13 +128,17 @@ function nlAddItemRow() {
     '<td><input type="number" class="it-pcs" min="0"></td>' +
     '<td><input type="number" class="it-gross" step="0.01" min="0"></td>' +
     '<td><input type="number" class="it-net" step="0.01" min="0"></td>' +
-    '<td><input type="text" class="it-purity" placeholder="22K"></td>' +
+    '<td><input type="text" class="it-purity" placeholder="22K" value="22K"></td>' +
     '<td><input type="number" class="it-value" min="0"></td>' +
     '<td class="rm">&times;</td>';
   tr.querySelector('.rm').addEventListener('click', function () {
     tr.remove();
     renumberItems();
+    recalcValuation();
   });
+  tr.querySelector('.it-net').addEventListener('input', function () { autoFillItemValue(tr); recalcValuation(); });
+  tr.querySelector('.it-purity').addEventListener('input', function () { autoFillItemValue(tr); recalcValuation(); });
+  tr.querySelector('.it-value').addEventListener('input', recalcValuation);
   tbody.appendChild(tr);
 }
 
@@ -164,7 +168,104 @@ function collectItems() {
   return items;
 }
 
-document.getElementById('nl-add-item').addEventListener('click', nlAddItemRow);
+document.getElementById('nl-add-item').addEventListener('click', function () { nlAddItemRow(); recalcValuation(); });
+
+/* ============================================================
+   GOLD RATE FETCH, VALUATION & LTV CALCULATION
+   ============================================================ */
+function parsePurityFactor(purityStr) {
+  // "22K" -> 22/24, "916" -> 0.916, "24K" -> 1, default 22K = 0.9166
+  if (!purityStr) return 22 / 24;
+  var s = purityStr.toString().toUpperCase().replace('K', '').trim();
+  var n = parseFloat(s);
+  if (isNaN(n)) return 22 / 24;
+  if (n > 100) return n / 1000;      // e.g. 916 -> 0.916
+  if (n <= 24) return n / 24;        // e.g. 22 -> 0.9166
+  return 22 / 24;
+}
+
+function autoFillItemValue(tr) {
+  var rate22k = Number(document.getElementById('nl-gold-rate').value) || 0;
+  if (!rate22k) return;
+  var net = Number(tr.querySelector('.it-net').value) || 0;
+  var purity = tr.querySelector('.it-purity').value;
+  var factor = parsePurityFactor(purity);
+  var rate24k = rate22k / (22 / 24);
+  var value = net * rate24k * factor;
+  if (net > 0) {
+    tr.querySelector('.it-value').value = Math.round(value);
+  }
+}
+
+function recalcValuation() {
+  var rows = document.querySelectorAll('#nl-items-body tr');
+  var totalNet = 0, totalValue = 0;
+  rows.forEach(function (r) {
+    totalNet += Number(r.querySelector('.it-net').value) || 0;
+    totalValue += Number(r.querySelector('.it-value').value) || 0;
+  });
+  document.getElementById('nl-total-netwt').textContent = totalNet.toFixed(2);
+  document.getElementById('nl-valuation').textContent = fmtMoney(totalValue);
+  var ltv = Number(document.getElementById('nl-ltv').value) || 65;
+  var suggested = Math.round((totalValue * ltv) / 100);
+  document.getElementById('nl-suggested-loan').textContent = fmtMoney(suggested);
+  window.__nlSuggestedLoan = suggested;
+}
+
+document.getElementById('nl-ltv').addEventListener('input', recalcValuation);
+document.getElementById('nl-gold-rate').addEventListener('input', function () {
+  document.querySelectorAll('#nl-items-body tr').forEach(function (tr) { autoFillItemValue(tr); });
+  recalcValuation();
+});
+
+document.getElementById('nl-apply-suggested').addEventListener('click', function () {
+  if (window.__nlSuggestedLoan) {
+    document.getElementById('nl-amount').value = window.__nlSuggestedLoan;
+    toast('कर्ज रक्कम भरली / Loan amount filled: ' + fmtMoney(window.__nlSuggestedLoan));
+  } else {
+    toast('प्रथम दागिन्यांचे वजन व दर भरा / Enter item weight and rate first');
+  }
+});
+
+function setRateStatus(msg, isError) {
+  var el = document.getElementById('nl-rate-status');
+  el.textContent = msg;
+  el.style.color = isError ? '#B3261E' : 'var(--ink-soft)';
+}
+
+document.getElementById('nl-fetch-rate').addEventListener('click', function () {
+  var btn = this;
+  btn.disabled = true;
+  btn.textContent = '⏳ Fetching...';
+  setRateStatus('Fetching live gold rate...');
+
+  Promise.all([
+    fetch('https://api.gold-api.com/price/XAU').then(function (r) { return r.json(); }),
+    fetch('https://open.er-api.com/v6/latest/USD').then(function (r) { return r.json(); })
+  ]).then(function (results) {
+    var goldData = results[0];
+    var fxData = results[1];
+    var usdPerOz = Number(goldData.price);
+    var usdToInr = Number(fxData.rates && fxData.rates.INR);
+    if (!usdPerOz || !usdToInr) throw new Error('Invalid data received');
+
+    var inrPerOz24k = usdPerOz * usdToInr;
+    var inrPerGram24k = inrPerOz24k / 31.1034768;
+    var inrPerGram22k = inrPerGram24k * (22 / 24);
+
+    document.getElementById('nl-gold-rate').value = Math.round(inrPerGram22k);
+    document.querySelectorAll('#nl-items-body tr').forEach(function (tr) { autoFillItemValue(tr); });
+    recalcValuation();
+
+    var now = new Date();
+    setRateStatus('Updated ' + now.toLocaleTimeString('en-IN') + ' — 24K: ₹' + Math.round(inrPerGram24k) + '/g, 22K: ₹' + Math.round(inrPerGram22k) + '/g (Source: gold-api.com, exchange rate live)');
+  }).catch(function (err) {
+    setRateStatus('Could not fetch live rate. Please enter manually. (' + err.message + ')', true);
+  }).finally(function () {
+    btn.disabled = false;
+    btn.textContent = '🔄 Fetch Live Rate';
+  });
+});
 
 /* defaults */
 function nlResetForm() {
@@ -181,6 +282,10 @@ function nlResetForm() {
   document.getElementById('nl-items-body').innerHTML = '';
   nlItemCount = 0;
   nlAddItemRow(); nlAddItemRow(); nlAddItemRow();
+  document.getElementById('nl-gold-rate').value = '';
+  document.getElementById('nl-ltv').value = 65;
+  document.getElementById('nl-rate-status').textContent = '';
+  recalcValuation();
 }
 document.getElementById('nl-reset').addEventListener('click', nlResetForm);
 

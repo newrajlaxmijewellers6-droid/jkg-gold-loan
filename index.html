@@ -218,6 +218,41 @@
       </div>
 
       <div class="panel">
+        <h3>आजचा सोन्याचा भाव / Today's Gold Rate &amp; Valuation</h3>
+        <div class="form-grid cols3">
+          <div class="field">
+            <label>22K Rate (₹/gram)</label>
+            <input id="nl-gold-rate" type="number" step="0.01">
+          </div>
+          <div class="field">
+            <label>LTV % (Loan-to-Value)</label>
+            <input id="nl-ltv" type="number" value="65" min="1" max="100">
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <button class="btn btn-outline btn-sm" id="nl-fetch-rate" type="button" style="width:100%;">🔄 Fetch Live Rate</button>
+          </div>
+        </div>
+        <div id="nl-rate-status" style="font-size:11px; color:var(--ink-soft); margin-top:4px;"></div>
+        <div class="form-grid cols3" style="margin-top:10px;">
+          <div class="card accent" style="margin:0;">
+            <div class="label">Total Net Weight (g)</div>
+            <div class="value" id="nl-total-netwt" style="font-size:20px;">0.00</div>
+          </div>
+          <div class="card accent" style="margin:0;">
+            <div class="label">Estimated Valuation</div>
+            <div class="value" id="nl-valuation" style="font-size:20px;">₹0</div>
+          </div>
+          <div class="card accent" style="margin:0;">
+            <div class="label">Suggested Loan (LTV)</div>
+            <div class="value" id="nl-suggested-loan" style="font-size:20px;">₹0</div>
+          </div>
+        </div>
+        <div class="actions-row" style="margin-top:10px; justify-content:flex-start;">
+          <button class="btn btn-ghost btn-sm" id="nl-apply-suggested" type="button">↳ Use Suggested Amount as Loan Amount</button>
+        </div>
+      </div>
+
+      <div class="panel">
         <h3>कर्ज तपशील / Loan Details</h3>
         <div class="form-grid cols3">
           <div class="field"><label>Loan Amount (₹)</label><input id="nl-amount" type="number" min="0"></div>
