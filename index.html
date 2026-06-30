@@ -185,6 +185,10 @@
     <div class="page" id="page-newloan">
       <h1 class="page-title">सोने तारण कर्ज पावती</h1>
       <div class="page-sub">New Gold Loan Receipt</div>
+      <div id="nl-edit-banner" style="display:none; background:#FFF3CD; border:1px solid #E0C36B; color:#7A5C00; padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:13px; display:flex; justify-content:space-between; align-items:center;">
+        <span>✏️ Editing existing loan: <strong id="nl-edit-receipt-no"></strong></span>
+        <button class="btn btn-sm btn-outline" id="nl-cancel-edit" type="button">Cancel Edit / New Loan</button>
+      </div>
 
       <div class="panel">
         <h3>ग्राहक माहिती / Customer Details</h3>
@@ -302,6 +306,7 @@
           <div class="field"><label>Witness Name</label><input id="cl-witness" type="text"></div>
         </div>
         <div class="actions-row">
+          <button class="btn btn-outline" id="cl-cancel" type="button">Cancel</button>
           <button class="btn btn-primary" id="cl-save">✅ Close Loan &amp; Generate Receipt</button>
         </div>
       </div>
@@ -335,6 +340,17 @@
       <div id="cust-results"></div>
     </div>
 
+  </div>
+</div>
+
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal-box">
+    <h3 id="confirm-modal-title">Confirm Action</h3>
+    <p style="font-size:13px; color:var(--ink-soft); margin-bottom:16px;" id="confirm-modal-text"></p>
+    <div class="actions-row" style="justify-content:flex-start;">
+      <button class="btn btn-primary" id="confirm-modal-yes" style="background:var(--danger);">Yes, Confirm</button>
+      <button class="btn btn-outline" id="confirm-modal-no">Cancel</button>
+    </div>
   </div>
 </div>
 

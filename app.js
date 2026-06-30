@@ -37,6 +37,25 @@ var SHOP = {
 
 var allLoans = {}; // cache of all loans keyed by firebase id
 var selectedCloseLoanId = null;
+var editingLoanId = null; // set when editing an existing loan instead of creating new
+
+/* ---------- Confirm Modal ---------- */
+var pendingConfirmFn = null;
+function showConfirm(title, text, onYes) {
+  document.getElementById('confirm-modal-title').textContent = title;
+  document.getElementById('confirm-modal-text').textContent = text;
+  pendingConfirmFn = onYes;
+  document.getElementById('confirm-modal').classList.add('show');
+}
+document.getElementById('confirm-modal-no').addEventListener('click', function () {
+  document.getElementById('confirm-modal').classList.remove('show');
+  pendingConfirmFn = null;
+});
+document.getElementById('confirm-modal-yes').addEventListener('click', function () {
+  document.getElementById('confirm-modal').classList.remove('show');
+  if (pendingConfirmFn) pendingConfirmFn();
+  pendingConfirmFn = null;
+});
 
 /* ---------- Helpers ---------- */
 function toast(msg) {
@@ -286,7 +305,55 @@ function nlResetForm() {
   document.getElementById('nl-ltv').value = 65;
   document.getElementById('nl-rate-status').textContent = '';
   recalcValuation();
+  editingLoanId = null;
+  document.getElementById('nl-edit-banner').style.display = 'none';
+  document.getElementById('nl-save').textContent = '💾 Save & Generate Receipt';
 }
+
+function loadLoanIntoForm(loan) {
+  editingLoanId = loan.id;
+  document.getElementById('nl-edit-banner').style.display = 'flex';
+  document.getElementById('nl-edit-receipt-no').textContent = loan.receiptNo;
+  document.getElementById('nl-save').textContent = '💾 Update Loan';
+
+  document.getElementById('nl-name').value = loan.customerName || '';
+  document.getElementById('nl-mobile').value = loan.mobile || '';
+  document.getElementById('nl-address').value = loan.address || '';
+  document.getElementById('nl-idtype').value = loan.idType || 'Aadhaar';
+  document.getElementById('nl-idnumber').value = loan.idNumber || '';
+  document.getElementById('nl-amount').value = loan.loanAmount || '';
+  document.getElementById('nl-date').value = loan.loanDate || todayStr();
+  document.getElementById('nl-duration').value = loan.durationMonths || 11;
+  document.getElementById('nl-rate').value = loan.interestRate || 1.5;
+  document.getElementById('nl-duedate').value = loan.dueDate || '';
+
+  document.getElementById('nl-items-body').innerHTML = '';
+  nlItemCount = 0;
+  var items = loan.items && loan.items.length ? loan.items : [{}, {}, {}];
+  items.forEach(function (it) {
+    nlAddItemRow();
+    var tr = document.querySelectorAll('#nl-items-body tr');
+    tr = tr[tr.length - 1];
+    tr.querySelector('.it-desc').value = it.desc || '';
+    tr.querySelector('.it-pcs').value = it.pcs || '';
+    tr.querySelector('.it-gross').value = it.gross || '';
+    tr.querySelector('.it-net').value = it.net || '';
+    tr.querySelector('.it-purity').value = it.purity || '22K';
+    tr.querySelector('.it-value').value = it.value || '';
+  });
+  recalcValuation();
+
+  document.querySelectorAll('.nav-item').forEach(function (n) { n.classList.remove('active'); });
+  document.querySelectorAll('.page').forEach(function (p) { p.classList.remove('active'); });
+  document.querySelector('.nav-item[data-page="newloan"]').classList.add('active');
+  document.getElementById('page-newloan').classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+document.getElementById('nl-cancel-edit').addEventListener('click', function () {
+  nlResetForm();
+  toast('Edit cancelled — form cleared for new loan');
+});
 document.getElementById('nl-reset').addEventListener('click', nlResetForm);
 
 document.getElementById('nl-date').addEventListener('change', function () {
@@ -329,23 +396,38 @@ document.getElementById('nl-save').addEventListener('click', function () {
   var items = collectItems();
   if (items.length === 0) { toast('किमान एक दागिना नोंदवा / Add at least one jewellery item'); return; }
 
+  var commonData = {
+    customerName: name,
+    mobile: mobile,
+    address: document.getElementById('nl-address').value.trim(),
+    idType: document.getElementById('nl-idtype').value,
+    idNumber: document.getElementById('nl-idnumber').value.trim(),
+    items: items,
+    loanAmount: amount,
+    loanDate: document.getElementById('nl-date').value || todayStr(),
+    dueDate: document.getElementById('nl-duedate').value,
+    durationMonths: Number(document.getElementById('nl-duration').value) || 11,
+    interestRate: Number(document.getElementById('nl-rate').value) || 1.5
+  };
+
+  if (editingLoanId) {
+    // UPDATE existing loan
+    db.ref('loans/' + editingLoanId).update(commonData).then(function () {
+      var loan = allLoans[editingLoanId] || {};
+      for (var k in commonData) { loan[k] = commonData[k]; }
+      loan.id = editingLoanId;
+      allLoans[editingLoanId] = loan;
+      toast('कर्ज अपडेट झाले / Loan updated: ' + loan.receiptNo);
+      nlResetForm();
+      loadDashboardStats();
+      renderRecordsTable();
+    }).catch(function (err) { toast('Error updating loan: ' + err.message); });
+    return;
+  }
+
   getNextReceiptNo('gold_loan_receipt', 'GL', function (receiptNo) {
-    var loanData = {
-      receiptNo: receiptNo,
-      customerName: name,
-      mobile: mobile,
-      address: document.getElementById('nl-address').value.trim(),
-      idType: document.getElementById('nl-idtype').value,
-      idNumber: document.getElementById('nl-idnumber').value.trim(),
-      items: items,
-      loanAmount: amount,
-      loanDate: document.getElementById('nl-date').value || todayStr(),
-      dueDate: document.getElementById('nl-duedate').value,
-      durationMonths: Number(document.getElementById('nl-duration').value) || 11,
-      interestRate: Number(document.getElementById('nl-rate').value) || 1.5,
-      status: 'active',
-      createdAt: Date.now()
-    };
+    var loanData = { receiptNo: receiptNo, status: 'active', createdAt: Date.now() };
+    for (var k2 in commonData) { loanData[k2] = commonData[k2]; }
 
     var newRef = db.ref('loans').push();
     newRef.set(loanData).then(function () {
@@ -439,6 +521,11 @@ function updateCloseTotal() {
   document.getElementById('cl-total').value = fmtMoney(p + i + pen);
 }
 
+document.getElementById('cl-cancel').addEventListener('click', function () {
+  selectedCloseLoanId = null;
+  document.getElementById('cl-detail-panel').style.display = 'none';
+});
+
 document.getElementById('cl-save').addEventListener('click', function () {
   if (!selectedCloseLoanId) { toast('कृपया कर्ज निवडा / Select a loan first'); return; }
   var loan = allLoans[selectedCloseLoanId];
@@ -520,19 +607,69 @@ function renderRecordsTable() {
         '<td>' + badge + '</td>' +
         '<td></td>';
       var actionsTd = tr.querySelector('td:last-child');
+      actionsTd.style.whiteSpace = 'nowrap';
+
       var printBtn = document.createElement('button');
       printBtn.className = 'btn btn-sm btn-outline';
-      printBtn.textContent = 'Print Loan';
+      printBtn.textContent = 'Print';
+      printBtn.style.marginRight = '4px';
       printBtn.addEventListener('click', function () { printGoldLoanReceipt(d); });
       actionsTd.appendChild(printBtn);
+
       if (d.status === 'closed') {
         var printClose = document.createElement('button');
         printClose.className = 'btn btn-sm btn-outline';
-        printClose.style.marginLeft = '6px';
+        printClose.style.marginRight = '4px';
         printClose.textContent = 'Print Closing';
         printClose.addEventListener('click', function () { printClosingReceipt(d); });
         actionsTd.appendChild(printClose);
       }
+
+      var editBtn = document.createElement('button');
+      editBtn.className = 'btn btn-sm btn-outline';
+      editBtn.textContent = 'Edit';
+      editBtn.style.marginRight = '4px';
+      editBtn.addEventListener('click', function () { loadLoanIntoForm(d); });
+      actionsTd.appendChild(editBtn);
+
+      if (d.status === 'closed') {
+        var reopenBtn = document.createElement('button');
+        reopenBtn.className = 'btn btn-sm btn-outline';
+        reopenBtn.style.marginRight = '4px';
+        reopenBtn.textContent = 'Reopen';
+        reopenBtn.addEventListener('click', function () {
+          showConfirm('Reopen Loan?',
+            'This will cancel the closing/vasuli of ' + d.receiptNo + ' and mark it Active again. The closing receipt details will be removed.',
+            function () {
+              db.ref('loans/' + d.id).update({ status: 'active', closing: null }).then(function () {
+                toast('कर्ज पुन्हा सक्रिय झाले / Loan reopened: ' + d.receiptNo);
+                renderRecordsTable();
+                loadDashboardStats();
+              }).catch(function (err) { toast('Error: ' + err.message); });
+            });
+        });
+        actionsTd.appendChild(reopenBtn);
+      }
+
+      var delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-sm btn-outline';
+      delBtn.style.color = 'var(--danger)';
+      delBtn.style.borderColor = 'var(--danger)';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', function () {
+        showConfirm('Delete Loan Record?',
+          'This will permanently delete ' + d.receiptNo + ' (' + d.customerName + ') from records. This cannot be undone.',
+          function () {
+            db.ref('loans/' + d.id).remove().then(function () {
+              delete allLoans[d.id];
+              toast('कर्ज नोंद हटवली / Loan record deleted: ' + d.receiptNo);
+              renderRecordsTable();
+              loadDashboardStats();
+            }).catch(function (err) { toast('Error deleting: ' + err.message); });
+          });
+      });
+      actionsTd.appendChild(delBtn);
+
       tbody.appendChild(tr);
     });
   });
