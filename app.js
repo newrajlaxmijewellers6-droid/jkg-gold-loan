@@ -839,17 +839,31 @@ var RECEIPT_CSS = `
   :root{
     --maroon: #5C1A28;
     --maroon-deep: #3F0F1A;
-    --brass: #9C7A3C;
-    --brass-light: #C7A85E;
-    --ink: #1A1612;
-    --ink-soft: #3D362F;
+    --brass: #6B4E1E;
+    --brass-light: #8A6A2C;
+    --ink: #000000;
+    --ink-soft: #2A241E;
     --parchment: #FBF8F2;
     --parchment-deep: #F4EEE1;
-    --hairline: #D8C79A;
-    --hairline-soft: #E8DEC4;
+    --hairline: #8C7A4A;
+    --hairline-soft: #B8A878;
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  @media print {
+    * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+  }
 
   body {
     font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
@@ -1150,7 +1164,7 @@ var RECEIPT_CSS = `
 
   .items-table td {
     padding: 6px 4px;
-    border: 1px solid var(--hairline);
+    border: 1.4px solid var(--hairline);
     text-align: center;
     min-height: 20px;
     font-size: 9.5px;
@@ -1630,7 +1644,7 @@ function openPrintWindow(title, bodyHtml) {
       (function() {
         function pxScale(cssText, factor) {
           return cssText.replace(/(\\d+(?:\\.\\d+)?)px/g, function(m, val) {
-            var n = Math.max(parseFloat(val) * factor, 0.5);
+            var n = Math.max(parseFloat(val) * factor, 0.75);
             return (Math.round(n * 100) / 100) + 'px';
           });
         }
