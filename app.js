@@ -1636,29 +1636,43 @@ function openPrintWindow(title, bodyHtml) {
         }
         function measureNaturalHeight() {
           var r = document.querySelector('#copyA .receipt');
+          r.style.minHeight = '0';
           r.style.transform = 'none';
           return r.scrollHeight;
         }
-        window.onload = function() {
+        var alreadyRun = false;
+        function doCompactionAndPrint() {
+          if (alreadyRun) return;
+          alreadyRun = true;
           try {
             var targetStyle = null;
             var styleEls = document.querySelectorAll('style');
             for (var i = 0; i < styleEls.length; i++) {
               if (styleEls[i].textContent.indexOf('--maroon') !== -1) { targetStyle = styleEls[i]; break; }
             }
-            if (!targetStyle) { setTimeout(function(){ window.print(); }, 300); return; }
-            var originalCss = targetStyle.textContent;
-            var targetHeightPx = 148.5 * 3.7795275591; // mm to px at 96dpi
-            var lo = 0.4, hi = 1.0, bestCss = originalCss;
-            for (var iter = 0; iter < 10; iter++) {
-              var mid = (lo + hi) / 2;
-              targetStyle.textContent = pxScale(originalCss, mid);
-              var h = measureNaturalHeight();
-              if (h > targetHeightPx - 12) { hi = mid; } else { lo = mid; bestCss = targetStyle.textContent; }
+            if (targetStyle) {
+              var originalCss = targetStyle.textContent;
+              var targetHeightPx = 148.5 * 3.7795275591 - 18; // mm to px at 96dpi, minus safety margin
+              var lo = 0.25, hi = 1.0, bestFactor = 0.45;
+              for (var iter = 0; iter < 18; iter++) {
+                var mid = (lo + hi) / 2;
+                targetStyle.textContent = pxScale(originalCss, mid);
+                var h = measureNaturalHeight();
+                if (h > targetHeightPx) { hi = mid; } else { lo = mid; bestFactor = mid; }
+              }
+              targetStyle.textContent = pxScale(originalCss, bestFactor);
+              document.querySelectorAll('.receipt').forEach(function(r){ r.style.minHeight = '0'; });
             }
-            targetStyle.textContent = bestCss;
           } catch (e) { /* fallback: print as-is */ }
-          setTimeout(function() { window.print(); }, 350);
+          setTimeout(function() { window.print(); }, 250);
+        }
+        window.onload = function() {
+          if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(function(){ setTimeout(doCompactionAndPrint, 150); });
+            setTimeout(doCompactionAndPrint, 1500); // hard fallback in case fonts.ready never fires
+          } else {
+            setTimeout(doCompactionAndPrint, 600);
+          }
         };
       })();
     <\/script>` +
