@@ -187,6 +187,56 @@ function collectItems() {
   return items;
 }
 
+document.getElementById('nl-mobile').addEventListener('input', function () {
+  var mobile = this.value.trim();
+  var box = document.getElementById('nl-existing-customer-box');
+  if (mobile.length !== 10) { box.style.display = 'none'; return; }
+  if (editingLoanId) return; // don't show this notice while editing an existing loan
+
+  db.ref('loans').orderByChild('mobile').equalTo(mobile).once('value').then(function (snap) {
+    var rows = [];
+    snap.forEach(function (child) {
+      var d = child.val();
+      rows.push(d);
+    });
+    if (rows.length === 0) { box.style.display = 'none'; return; }
+
+    rows.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    var activeLoans = rows.filter(function (r) { return r.status === 'active'; });
+
+    var html = 'ℹ️ <strong>विद्यमान ग्राहक / Existing customer</strong> — ' +
+      escapeHtml(rows[0].customerName) + ' &nbsp;|&nbsp; एकूण ' + rows.length + ' कर्ज नोंदी (Total ' + rows.length + ' loan record' + (rows.length > 1 ? 's' : '') + ')<br>';
+
+    if (activeLoans.length > 0) {
+      html += '<span style="color:#9C6B00; font-weight:600;">या ग्राहकाचे ' + activeLoans.length + ' सक्रिय कर्ज आधीच आहे (Customer already has ' + activeLoans.length + ' active loan' + (activeLoans.length > 1 ? 's' : '') + '):</span><br>';
+      activeLoans.forEach(function (l) {
+        html += '&nbsp;&nbsp;• ' + l.receiptNo + ' — ' + fmtDateDMY(l.loanDate) + ' — ' + fmtMoney(l.loanAmount) + '<br>';
+      });
+      html += '<span style="font-size:11px; opacity:0.8;">(ही फक्त माहितीसाठी आहे — नवीन कर्ज देण्यास हरकत नाही / This is informational only — you can still proceed with a new loan)</span>';
+    } else {
+      html += '<span style="color:#2E7D32;">✅ सर्व मागील कर्ज बंद आहेत / All previous loans are closed.</span><br>';
+      var lastClosed = rows.find(function (r) { return r.status === 'closed'; });
+      if (lastClosed) {
+        html += 'शेवटचे कर्ज तारीख / Last loan date: ' + fmtDateDMY(lastClosed.loanDate);
+      }
+    }
+
+    box.style.background = '#EEF3FB';
+    box.style.borderColor = '#B9CCE8';
+    box.style.color = '#2C4A75';
+    box.innerHTML = html;
+    box.style.display = 'block';
+
+    // Auto-fill name/address/ID from most recent record if name field is still empty
+    if (!document.getElementById('nl-name').value.trim()) {
+      document.getElementById('nl-name').value = rows[0].customerName || '';
+      document.getElementById('nl-address').value = rows[0].address || '';
+      document.getElementById('nl-idtype').value = rows[0].idType || 'Aadhaar';
+      document.getElementById('nl-idnumber').value = rows[0].idNumber || '';
+    }
+  }).catch(function () { box.style.display = 'none'; });
+});
+
 document.getElementById('nl-add-item').addEventListener('click', function () { nlAddItemRow(); recalcValuation(); });
 
 /* ============================================================
@@ -308,6 +358,7 @@ function nlResetForm() {
   editingLoanId = null;
   document.getElementById('nl-edit-banner').style.display = 'none';
   document.getElementById('nl-save').textContent = '💾 Save & Generate Receipt';
+  document.getElementById('nl-existing-customer-box').style.display = 'none';
 }
 
 function loadLoanIntoForm(loan) {
