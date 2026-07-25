@@ -160,6 +160,7 @@
     <div class="nav-item" data-page="ledger">📒 <span class="lbl">Customer Ledger</span></div>
     <div class="nav-item" data-page="records">📁 <span class="lbl">All Records</span></div>
     <div class="nav-item" data-page="customers">👤 <span class="lbl">Customer Search</span></div>
+    <div class="nav-item" data-page="settings" style="margin-top:auto; border-top:1px solid rgba(255,255,255,0.15);">⚙️ <span class="lbl">Settings</span></div>
   </div>
 
   <div class="main">
@@ -433,6 +434,155 @@
         <input id="cust-search" placeholder="Search by Mobile Number or Name">
       </div>
       <div id="cust-results"></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="page" id="page-settings">
+      <h1 class="page-title">⚙️ Settings</h1>
+      <div class="page-sub">Configure your shop details, loan defaults, and print preferences</div>
+
+      <!-- COMPANY DETAILS -->
+      <div class="panel">
+        <h3>🏪 Company / Shop Details</h3>
+        <div class="form-grid">
+          <div class="field"><label>Shop Name</label><input id="set-shop-name" type="text" placeholder="New Rajlaxmi Jewelers"></div>
+          <div class="field"><label>Finance Company Name</label><input id="set-finance-name" type="text" placeholder="JKG Finance and Services"></div>
+          <div class="field full"><label>Address</label><input id="set-address" type="text" placeholder="Main Market, Lohogaon, Pune - 411047"></div>
+          <div class="field"><label>Phone / Mobile</label><input id="set-phone" type="text" placeholder="9322889839"></div>
+          <div class="field"><label>Email (optional)</label><input id="set-email" type="email" placeholder="shop@example.com"></div>
+          <div class="field"><label>GSTIN (optional)</label><input id="set-gstin" type="text" placeholder="27AYWPV6144Q1Z1"></div>
+          <div class="field full"><label>Money Lender License No.</label><input id="set-license" type="text" placeholder="पुणे शहर ५/२०२६/०५६२"></div>
+          <div class="field"><label>License Valid From</label><input id="set-license-from" type="date"></div>
+          <div class="field"><label>License Valid Till</label><input id="set-license-till" type="date"></div>
+        </div>
+      </div>
+
+      <!-- LOAN DEFAULTS -->
+      <div class="panel">
+        <h3>💰 Loan Default Settings</h3>
+        <div class="form-grid cols3">
+          <div class="field">
+            <label>Default Interest Rate (% per month)</label>
+            <input id="set-interest" type="number" step="0.1" min="0.1" max="10" placeholder="1.5">
+          </div>
+          <div class="field">
+            <label>Default Loan Duration (months)</label>
+            <input id="set-duration" type="number" min="1" max="24" placeholder="11">
+          </div>
+          <div class="field">
+            <label>Default LTV % (Loan-to-Value)</label>
+            <input id="set-ltv" type="number" min="10" max="100" placeholder="65">
+          </div>
+          <div class="field">
+            <label>Minimum Loan Amount (₹)</label>
+            <input id="set-min-loan" type="number" min="0" placeholder="1000">
+          </div>
+          <div class="field">
+            <label>Maximum Loan Amount (₹)</label>
+            <input id="set-max-loan" type="number" min="0" placeholder="500000">
+          </div>
+          <div class="field">
+            <label>Penalty Interest Rate (% per month)</label>
+            <input id="set-penalty-rate" type="number" step="0.1" min="0" placeholder="2.0">
+          </div>
+          <div class="field">
+            <label>Grace Period (days after due date)</label>
+            <input id="set-grace-days" type="number" min="0" max="90" placeholder="7">
+          </div>
+          <div class="field">
+            <label>Overdue Reminder (days before due)</label>
+            <input id="set-reminder-days" type="number" min="1" max="30" placeholder="15">
+          </div>
+        </div>
+      </div>
+
+      <!-- RECEIPT / NUMBERING -->
+      <div class="panel">
+        <h3>🧾 Receipt & Numbering Settings</h3>
+        <div class="form-grid cols3">
+          <div class="field">
+            <label>Gold Loan Receipt Prefix</label>
+            <input id="set-prefix-gl" type="text" placeholder="GL" maxlength="5">
+          </div>
+          <div class="field">
+            <label>Closing Receipt Prefix</label>
+            <input id="set-prefix-glc" type="text" placeholder="GLC" maxlength="5">
+          </div>
+          <div class="field">
+            <label>Payment Receipt Prefix</label>
+            <input id="set-prefix-pr" type="text" placeholder="PR" maxlength="5">
+          </div>
+        </div>
+        <div style="font-size:12px; color:var(--ink-soft); margin-top:8px;">⚠️ Note: Prefix changes apply only to NEW receipts created after saving. Existing receipt numbers will not change.</div>
+      </div>
+
+      <!-- PRINT SETTINGS -->
+      <div class="panel">
+        <h3>🖨️ Print Settings</h3>
+        <div class="form-grid cols3">
+          <div class="field">
+            <label>Print Copies</label>
+            <select id="set-print-copies">
+              <option value="2">2 Copies (Customer + Shop) — Recommended</option>
+              <option value="1">1 Copy only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Print Terms & Conditions</label>
+            <select id="set-print-terms">
+              <option value="yes">Yes — Print full terms</option>
+              <option value="no">No — Skip terms (shorter receipt)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Register Print Orientation</label>
+            <select id="set-register-orientation">
+              <option value="landscape">Landscape A4 (recommended)</option>
+              <option value="portrait">Portrait A4</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- GOLD RATE SETTINGS -->
+      <div class="panel">
+        <h3>📊 Gold Rate Settings</h3>
+        <div class="form-grid cols3">
+          <div class="field">
+            <label>Default 22K Rate (₹/gram) — if not fetched</label>
+            <input id="set-default-gold-rate" type="number" step="1" placeholder="6500">
+          </div>
+          <div class="field">
+            <label>Making Charges Display (% — for reference only)</label>
+            <input id="set-making-charges" type="number" step="0.5" min="0" max="50" placeholder="12">
+          </div>
+          <div class="field">
+            <label>Auto-fetch Rate on App Open</label>
+            <select id="set-auto-fetch-rate">
+              <option value="no">No</option>
+              <option value="yes">Yes (needs internet)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABOUT -->
+      <div class="panel" style="background:var(--parchment-deep);">
+        <h3>ℹ️ About App</h3>
+        <div style="font-size:13px; color:var(--ink-soft); line-height:1.8;">
+          <strong>JKG Finance — Gold Loan Management App</strong><br>
+          Built for New Rajlaxmi Jewelers, Lohogaon, Pune<br>
+          Version: 2.0 &nbsp;|&nbsp; Firebase Backend<br>
+          Features: New Loan, Receive Payment, Close/Vasuli, Customer Ledger, Loan Register, Live Gold Rate<br>
+          <span style="font-size:11px; color:var(--brass);">Contact for support: settings ke neeche apna email dale</span>
+        </div>
+      </div>
+
+      <div class="actions-row" style="justify-content:flex-end; gap:12px;">
+        <button class="btn btn-outline" id="set-reset-btn">↺ Reset to Defaults</button>
+        <button class="btn btn-primary" id="set-save-btn">💾 Save Settings</button>
+      </div>
+
     </div>
 
   </div>

@@ -131,6 +131,7 @@ document.querySelectorAll('.nav-item').forEach(function (item) {
     if (item.dataset.page === 'closeloan') renderCloseSearchTable('');
     if (item.dataset.page === 'payment') renderPaySearchTable('');
     if (item.dataset.page === 'ledger') renderLedgerSearchTable('');
+    if (item.dataset.page === 'settings') applySettingsToForm();
   });
 });
 
@@ -366,9 +367,10 @@ function nlResetForm() {
   document.getElementById('nl-idnumber').value = '';
   document.getElementById('nl-amount').value = '';
   document.getElementById('nl-date').value = todayStr();
-  document.getElementById('nl-duration').value = 11;
-  document.getElementById('nl-rate').value = 1.5;
-  document.getElementById('nl-duedate').value = addMonths(todayStr(), 11);
+  document.getElementById('nl-duration').value = (APP_SETTINGS && APP_SETTINGS.duration) || 11;
+  document.getElementById('nl-rate').value = (APP_SETTINGS && APP_SETTINGS.interest) || 1.5;
+  document.getElementById('nl-duedate').value = addMonths(todayStr(), (APP_SETTINGS && APP_SETTINGS.duration) || 11);
+  document.getElementById('nl-ltv').value = (APP_SETTINGS && APP_SETTINGS.ltv) || 65;
   document.getElementById('nl-items-body').innerHTML = '';
   nlItemCount = 0;
   nlAddItemRow(); nlAddItemRow(); nlAddItemRow();
@@ -497,7 +499,7 @@ document.getElementById('nl-save').addEventListener('click', function () {
     return;
   }
 
-  getNextReceiptNo('gold_loan_receipt', 'GL', function (receiptNo) {
+  getNextReceiptNo('gold_loan_receipt', (APP_SETTINGS.prefixGL || 'GL'), function (receiptNo) {
     var loanData = { receiptNo: receiptNo, status: 'active', createdAt: Date.now() };
     for (var k2 in commonData) { loanData[k2] = commonData[k2]; }
 
@@ -614,7 +616,7 @@ document.getElementById('cl-save').addEventListener('click', function () {
   var interest = Number(document.getElementById('cl-interest').value) || 0;
   var penalty = Number(document.getElementById('cl-penalty').value) || 0;
 
-  getNextReceiptNo('gold_loan_closing', 'GLC', function (closingReceiptNo) {
+  getNextReceiptNo('gold_loan_closing', (APP_SETTINGS.prefixGLC || 'GLC'), function (closingReceiptNo) {
     var closing = {
       closingReceiptNo: closingReceiptNo,
       closingDate: document.getElementById('cl-closedate').value || todayStr(),
@@ -1020,20 +1022,23 @@ function buildItemsRows(items, maxRows) {
 }
 
 function headerHtml() {
+  var s = APP_SETTINGS && APP_SETTINGS.shopName ? APP_SETTINGS : DEFAULT_SETTINGS;
+  var licenseStr = s.license.indexOf('वैध') > -1 ? s.license :
+    s.license + ' (वैध: ' + fmtDateDMY(s.licenseFrom) + ' ते ' + fmtDateDMY(s.licenseTill) + ')';
   return `
   <div class="top-brand-bar">
     <img src="data:image/png;base64,${RECEIPT_BADGE_B64}" alt="Radhe Krishna"/>
     <div class="top-brand-text">
-      <div class="top-brand-name">JKG FINANCE</div>
-      <div class="top-brand-sub">JKG Finance and Services</div>
+      <div class="top-brand-name">${escapeHtml(s.financeName)}</div>
+      <div class="top-brand-sub">${escapeHtml(s.financeName)}</div>
     </div>
   </div>
   <div class="header">
-    <div class="shop-name">New Rajlaxmi Jewelers</div>
+    <div class="shop-name">${escapeHtml(s.shopName)}</div>
     <div class="est-line">Established 1996 &nbsp;&middot;&nbsp; Gold &amp; Silver Jewellery</div>
     <div class="tagline">सोने-चांदी दागिने | सराफा | सोने तारण कर्ज सेवा</div>
-    <div class="address">मुख्य बाजारपेठ, लोहगाव, पुणे - 411047 &nbsp;|&nbsp; दूरध्वनी: 9322889839</div>
-    <div class="license-line">परवाना क्र. / Licence No.: पुणे शहर ५/२०२६/०५६२ &nbsp;(वैध: १०/०६/२०२६ ते ३१/०३/२०२७)</div>
+    <div class="address">${escapeHtml(s.address)} &nbsp;|&nbsp; दूरध्वनी: ${escapeHtml(s.phone)}</div>
+    <div class="license-line">परवाना क्र. / Licence No.: ${escapeHtml(licenseStr)}</div>
   </div>`;
 }
 
@@ -1305,7 +1310,7 @@ document.getElementById('pay-save').addEventListener('click', function () {
   var amount = Number(document.getElementById('pay-amount').value);
   if (!amount || amount <= 0) { toast('कृपया रक्कम टाका / Enter a valid amount'); return; }
 
-  getNextReceiptNo('payment_receipt', 'PR', function (receiptNo) {
+  getNextReceiptNo('payment_receipt', (APP_SETTINGS.prefixPR || 'PR'), function (receiptNo) {
     var payment = {
       receiptNo: receiptNo,
       date: document.getElementById('pay-date').value || todayStr(),
@@ -1654,3 +1659,162 @@ function printLoanRegister(loans) {
   w.document.write(html);
   w.document.close();
 }
+
+/* ============================================================
+   SETTINGS MODULE
+   ============================================================ */
+var DEFAULT_SETTINGS = {
+  shopName: 'New Rajlaxmi Jewelers',
+  financeName: 'JKG Finance and Services',
+  address: 'मुख्य बाजारपेठ, लोहगाव, पुणे - 411047',
+  phone: '9322889839',
+  email: '',
+  gstin: '27AYWPV6144Q1Z1',
+  license: 'पुणे शहर ५/२०२६/०५६२',
+  licenseFrom: '2026-06-10',
+  licenseTill: '2027-03-31',
+  interest: 1.5,
+  duration: 11,
+  ltv: 65,
+  minLoan: 1000,
+  maxLoan: 500000,
+  penaltyRate: 2.0,
+  graceDays: 7,
+  reminderDays: 15,
+  prefixGL: 'GL',
+  prefixGLC: 'GLC',
+  prefixPR: 'PR',
+  printCopies: '2',
+  printTerms: 'yes',
+  registerOrientation: 'landscape',
+  defaultGoldRate: '',
+  makingCharges: 12,
+  autoFetchRate: 'no'
+};
+
+var APP_SETTINGS = {};
+
+function loadSettings() {
+  db.ref('settings/app').once('value').then(function (snap) {
+    var saved = snap.val() || {};
+    APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS, saved);
+    applySettingsToForm();
+    applySettingsGlobally();
+  });
+}
+
+function applySettingsToForm() {
+  var s = APP_SETTINGS;
+  var fields = [
+    ['set-shop-name', 'shopName'], ['set-finance-name', 'financeName'],
+    ['set-address', 'address'], ['set-phone', 'phone'], ['set-email', 'email'],
+    ['set-gstin', 'gstin'], ['set-license', 'license'],
+    ['set-license-from', 'licenseFrom'], ['set-license-till', 'licenseTill'],
+    ['set-interest', 'interest'], ['set-duration', 'duration'], ['set-ltv', 'ltv'],
+    ['set-min-loan', 'minLoan'], ['set-max-loan', 'maxLoan'],
+    ['set-penalty-rate', 'penaltyRate'], ['set-grace-days', 'graceDays'],
+    ['set-reminder-days', 'reminderDays'],
+    ['set-prefix-gl', 'prefixGL'], ['set-prefix-glc', 'prefixGLC'],
+    ['set-prefix-pr', 'prefixPR'],
+    ['set-print-copies', 'printCopies'], ['set-print-terms', 'printTerms'],
+    ['set-register-orientation', 'registerOrientation'],
+    ['set-default-gold-rate', 'defaultGoldRate'],
+    ['set-making-charges', 'makingCharges'], ['set-auto-fetch-rate', 'autoFetchRate']
+  ];
+  fields.forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el && s[pair[1]] !== undefined) el.value = s[pair[1]];
+  });
+}
+
+function collectSettingsFromForm() {
+  return {
+    shopName: document.getElementById('set-shop-name').value.trim() || DEFAULT_SETTINGS.shopName,
+    financeName: document.getElementById('set-finance-name').value.trim() || DEFAULT_SETTINGS.financeName,
+    address: document.getElementById('set-address').value.trim() || DEFAULT_SETTINGS.address,
+    phone: document.getElementById('set-phone').value.trim() || DEFAULT_SETTINGS.phone,
+    email: document.getElementById('set-email').value.trim(),
+    gstin: document.getElementById('set-gstin').value.trim(),
+    license: document.getElementById('set-license').value.trim() || DEFAULT_SETTINGS.license,
+    licenseFrom: document.getElementById('set-license-from').value || DEFAULT_SETTINGS.licenseFrom,
+    licenseTill: document.getElementById('set-license-till').value || DEFAULT_SETTINGS.licenseTill,
+    interest: Number(document.getElementById('set-interest').value) || DEFAULT_SETTINGS.interest,
+    duration: Number(document.getElementById('set-duration').value) || DEFAULT_SETTINGS.duration,
+    ltv: Number(document.getElementById('set-ltv').value) || DEFAULT_SETTINGS.ltv,
+    minLoan: Number(document.getElementById('set-min-loan').value) || DEFAULT_SETTINGS.minLoan,
+    maxLoan: Number(document.getElementById('set-max-loan').value) || DEFAULT_SETTINGS.maxLoan,
+    penaltyRate: Number(document.getElementById('set-penalty-rate').value) || DEFAULT_SETTINGS.penaltyRate,
+    graceDays: Number(document.getElementById('set-grace-days').value) || DEFAULT_SETTINGS.graceDays,
+    reminderDays: Number(document.getElementById('set-reminder-days').value) || DEFAULT_SETTINGS.reminderDays,
+    prefixGL: document.getElementById('set-prefix-gl').value.trim().toUpperCase() || DEFAULT_SETTINGS.prefixGL,
+    prefixGLC: document.getElementById('set-prefix-glc').value.trim().toUpperCase() || DEFAULT_SETTINGS.prefixGLC,
+    prefixPR: document.getElementById('set-prefix-pr').value.trim().toUpperCase() || DEFAULT_SETTINGS.prefixPR,
+    printCopies: document.getElementById('set-print-copies').value,
+    printTerms: document.getElementById('set-print-terms').value,
+    registerOrientation: document.getElementById('set-register-orientation').value,
+    defaultGoldRate: document.getElementById('set-default-gold-rate').value,
+    makingCharges: Number(document.getElementById('set-making-charges').value) || DEFAULT_SETTINGS.makingCharges,
+    autoFetchRate: document.getElementById('set-auto-fetch-rate').value
+  };
+}
+
+function applySettingsGlobally() {
+  var s = APP_SETTINGS;
+  // Update SHOP constant used in receipts
+  SHOP.name = s.shopName;
+  SHOP.finance = s.financeName;
+  SHOP.address = s.address;
+  SHOP.phone = s.phone;
+  SHOP.license = s.license + ' (वैध: ' + fmtDateDMY(s.licenseFrom) + ' ते ' + fmtDateDMY(s.licenseTill) + ')';
+
+  // Update new loan form defaults
+  var intEl = document.getElementById('nl-rate');
+  if (intEl && !intEl.value) intEl.value = s.interest;
+  var durEl = document.getElementById('nl-duration');
+  if (durEl && !durEl.value) durEl.value = s.duration;
+  var ltvEl = document.getElementById('nl-ltv');
+  if (ltvEl) ltvEl.value = s.ltv;
+
+  // Update dashboard subtitle
+  var sub = document.querySelector('#page-dashboard .page-sub');
+  if (sub) sub.textContent = s.shopName + ' · ' + s.financeName;
+
+  // Default gold rate
+  if (s.defaultGoldRate && !document.getElementById('nl-gold-rate').value) {
+    document.getElementById('nl-gold-rate').value = s.defaultGoldRate;
+    recalcValuation();
+  }
+
+  // Auto fetch rate
+  if (s.autoFetchRate === 'yes') {
+    var fetchBtn = document.getElementById('nl-fetch-rate');
+    if (fetchBtn) setTimeout(function() { fetchBtn.click(); }, 1500);
+  }
+}
+
+document.getElementById('set-save-btn').addEventListener('click', function () {
+  var newSettings = collectSettingsFromForm();
+  db.ref('settings/app').set(newSettings).then(function () {
+    APP_SETTINGS = newSettings;
+    applySettingsGlobally();
+    toast('✅ Settings saved successfully!');
+  }).catch(function (err) {
+    toast('Error saving settings: ' + err.message);
+  });
+});
+
+document.getElementById('set-reset-btn').addEventListener('click', function () {
+  showConfirm('Reset to Defaults?',
+    'All settings will reset to factory defaults. Firebase data (loans, payments) will NOT be affected.',
+    function () {
+      APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS);
+      applySettingsToForm();
+      applySettingsGlobally();
+      db.ref('settings/app').set(DEFAULT_SETTINGS).then(function () {
+        toast('Settings reset to defaults.');
+      });
+    });
+});
+
+// Load settings on startup
+loadSettings();
