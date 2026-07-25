@@ -226,17 +226,34 @@
 
       <div class="panel">
         <h3>आजचा सोन्याचा भाव / Today's Gold Rate &amp; Valuation</h3>
+
+        <!-- Indian Market Rate Display -->
+        <div id="nl-market-rates-box" style="display:none; background:var(--parchment-deep); border:1px solid var(--hairline); border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:12px;">
+          <div style="font-weight:700; color:var(--maroon); margin-bottom:5px;">📊 आजचे बाजार भाव / Today's Market Rates</div>
+          <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:5px 10px;">
+            <div><div style="font-size:9px; font-weight:600; color:var(--ink-soft);">24K (999) ₹/gm</div><div id="rate-24k" style="font-weight:700; color:var(--maroon);">—</div></div>
+            <div><div style="font-size:9px; font-weight:600; color:var(--ink-soft);">22K (916) ₹/gm</div><div id="rate-22k" style="font-weight:700; color:var(--maroon);">—</div></div>
+            <div><div style="font-size:9px; font-weight:600; color:var(--ink-soft);">18K (750) ₹/gm</div><div id="rate-18k" style="font-weight:700; color:var(--maroon);">—</div></div>
+            <div><div style="font-size:9px; font-weight:600; color:var(--ink-soft);">14K (585) ₹/gm</div><div id="rate-14k" style="font-weight:700; color:var(--maroon);">—</div></div>
+            <div><div style="font-size:9px; font-weight:600; color:var(--ink-soft);">Silver 999 ₹/gm</div><div id="rate-silver" style="font-weight:700; color:#555;">—</div></div>
+            <div><div style="font-size:9px; font-weight:600; color:var(--ink-soft);">USD/INR</div><div id="rate-usd-inr" style="font-weight:700; color:#555;">—</div></div>
+            <div><div style="font-size:9px; font-weight:600; color:var(--ink-soft);">Gold $/oz</div><div id="rate-usd-oz" style="font-weight:700; color:#555;">—</div></div>
+            <div><div style="font-size:9px; font-weight:600; color:var(--ink-soft);">Updated</div><div id="rate-time" style="font-weight:600; color:#555; font-size:9px;">—</div></div>
+          </div>
+        </div>
+
         <div class="form-grid cols3">
           <div class="field">
-            <label>22K Rate (₹/gram)</label>
+            <label>22K Rate (₹/gram) — Use for Loan</label>
             <input id="nl-gold-rate" type="number" step="0.01">
           </div>
           <div class="field">
             <label>LTV % (Loan-to-Value)</label>
             <input id="nl-ltv" type="number" value="65" min="1" max="100">
           </div>
-          <div class="field" style="justify-content:flex-end;">
-            <button class="btn btn-outline btn-sm" id="nl-fetch-rate" type="button" style="width:100%;">🔄 Fetch Live Rate</button>
+          <div class="field" style="justify-content:flex-end; gap:6px; flex-direction:column;">
+            <button class="btn btn-outline btn-sm" id="nl-fetch-rate" type="button" style="width:100%;">🔄 भाव आणा / Fetch Live Rate</button>
+            <a href="https://www.goodreturns.in/gold-rates/pune.html" target="_blank" class="btn btn-outline btn-sm" style="width:100%; text-align:center; text-decoration:none; font-size:11px;">📍 Pune Local Rate (Goodreturns)</a>
           </div>
         </div>
         <div id="nl-rate-status" style="font-size:11px; color:var(--ink-soft); margin-top:4px;"></div>

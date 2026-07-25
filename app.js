@@ -300,7 +300,7 @@ document.getElementById('nl-apply-suggested').addEventListener('click', function
 
 function setRateStatus(msg, isError) {
   var el = document.getElementById('nl-rate-status');
-  el.textContent = msg;
+  el.innerHTML = msg;
   el.style.color = isError ? '#B3261E' : 'var(--ink-soft)';
 }
 
@@ -312,29 +312,48 @@ document.getElementById('nl-fetch-rate').addEventListener('click', function () {
 
   Promise.all([
     fetch('https://api.gold-api.com/price/XAU').then(function (r) { return r.json(); }),
+    fetch('https://api.gold-api.com/price/XAG').then(function (r) { return r.json(); }),
     fetch('https://open.er-api.com/v6/latest/USD').then(function (r) { return r.json(); })
   ]).then(function (results) {
     var goldData = results[0];
-    var fxData = results[1];
+    var silverData = results[1];
+    var fxData = results[2];
     var usdPerOz = Number(goldData.price);
+    var usdPerOzSilver = Number(silverData.price);
     var usdToInr = Number(fxData.rates && fxData.rates.INR);
     if (!usdPerOz || !usdToInr) throw new Error('Invalid data received');
 
-    var inrPerOz24k = usdPerOz * usdToInr;
-    var inrPerGram24k = inrPerOz24k / 31.1034768;
-    var inrPerGram22k = inrPerGram24k * (22 / 24);
+    // Calculate per-gram rates for all purities
+    var inrPerGram24k = (usdPerOz * usdToInr) / 31.1034768;
+    var inrPerGram22k = inrPerGram24k * (22 / 24);      // 916
+    var inrPerGram18k = inrPerGram24k * (18 / 24);      // 750
+    var inrPerGram14k = inrPerGram24k * (14 / 24);      // 585
+    var inrPerGramSilver = (usdPerOzSilver * usdToInr) / 31.1034768;
 
+    // Update market rate display box
+    document.getElementById('nl-market-rates-box').style.display = 'block';
+    document.getElementById('rate-24k').textContent = '₹' + Math.round(inrPerGram24k).toLocaleString('en-IN');
+    document.getElementById('rate-22k').textContent = '₹' + Math.round(inrPerGram22k).toLocaleString('en-IN');
+    document.getElementById('rate-18k').textContent = '₹' + Math.round(inrPerGram18k).toLocaleString('en-IN');
+    document.getElementById('rate-14k').textContent = '₹' + Math.round(inrPerGram14k).toLocaleString('en-IN');
+    document.getElementById('rate-silver').textContent = '₹' + Math.round(inrPerGramSilver).toLocaleString('en-IN');
+    document.getElementById('rate-usd-inr').textContent = '₹' + Number(usdToInr).toFixed(2);
+    document.getElementById('rate-usd-oz').textContent = '$' + Math.round(usdPerOz).toLocaleString();
+    var now = new Date();
+    document.getElementById('rate-time').textContent = now.toLocaleTimeString('en-IN');
+
+    // Set 22K in the loan calculation field
     document.getElementById('nl-gold-rate').value = Math.round(inrPerGram22k);
     document.querySelectorAll('#nl-items-body tr').forEach(function (tr) { autoFillItemValue(tr); });
     recalcValuation();
 
-    var now = new Date();
-    setRateStatus('Updated ' + now.toLocaleTimeString('en-IN') + ' — 24K: ₹' + Math.round(inrPerGram24k) + '/g, 22K: ₹' + Math.round(inrPerGram22k) + '/g (Source: gold-api.com, exchange rate live)');
+    setRateStatus('✅ Updated at ' + now.toLocaleTimeString('en-IN') + ' — International spot price + live USD/INR rate. ' +
+      '<a href="https://www.goodreturns.in/gold-rates/pune.html" target="_blank" style="color:var(--maroon); font-weight:700; text-decoration:underline;">📍 Pune ka local rate dekho (Goodreturns)</a> — local rate thoda alag ho sakta hai, usse override kar sakte ho.');
   }).catch(function (err) {
     setRateStatus('Could not fetch live rate. Please enter manually. (' + err.message + ')', true);
   }).finally(function () {
     btn.disabled = false;
-    btn.textContent = '🔄 Fetch Live Rate';
+    btn.textContent = '🔄 भाव आणा / Fetch Live Rate';
   });
 });
 
