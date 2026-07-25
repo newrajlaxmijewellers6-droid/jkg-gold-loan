@@ -1384,6 +1384,35 @@ function renderLedgerSearchTable(query) {
         '<td>' + fmtMoney(d.loanAmount) + '</td><td>' + fmtDateDMY(d.loanDate) + '</td><td>' + badge + '</td>' +
         '<td><button class="btn btn-sm btn-outline" data-id="' + d.id + '">View Ledger</button></td>';
       tr.querySelector('button').addEventListener('click', function () { showLedgerDetail(d.id); });
+
+      var printBtn2 = document.createElement('button');
+      printBtn2.className = 'btn btn-sm btn-outline';
+      printBtn2.textContent = '🖨️ Print';
+      printBtn2.style.marginLeft = '6px';
+      printBtn2.addEventListener('click', function () {
+        // Build entries on the fly and print directly
+        var entries = [];
+        entries.push({ date: d.loanDate, particulars: 'कर्ज वितरण / Loan Disbursed (' + d.receiptNo + ')', debit: Number(d.loanAmount), credit: 0 });
+        var pays = paymentsArray(d);
+        pays.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+        pays.forEach(function (p) {
+          var label = p.type + ' Payment (' + p.receiptNo + ', ' + p.mode + ')';
+          if (p.type === 'TopUp') {
+            entries.push({ date: p.date, particulars: 'टॉप-अप / ' + label, debit: Number(p.amount), credit: 0 });
+          } else {
+            entries.push({ date: p.date, particulars: label, debit: 0, credit: Number(p.amount) });
+          }
+        });
+        if (d.status === 'closed' && d.closing) {
+          var c = d.closing;
+          entries.push({ date: c.closingDate, particulars: 'अंतिम समझोता / Full & Final Settlement (' + c.closingReceiptNo + ')', debit: 0, credit: Number(c.totalReceived) });
+        }
+        entries.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+        var bal = 0, tp = paymentsArray(d).reduce(function (s, p) { return s + Number(p.amount); }, 0);
+        entries.forEach(function (e) { bal += e.debit - e.credit; });
+        printLedger(d, entries, bal, tp);
+      });
+      tr.querySelector('td:last-child').appendChild(printBtn2);
       tbody.appendChild(tr);
     });
   });
@@ -1487,4 +1516,104 @@ function printLedger(loan, entries, balance, totalPaid_) {
   ` + footerHtml();
 
   openPrintWindow('Ledger - ' + loan.receiptNo, bodyHtml);
+}
+
+/* ============================================================
+   LOAN REGISTER PRINT
+   ============================================================ */
+document.getElementById('print-register-btn').addEventListener('click', function () {
+  db.ref('loans').once('value').then(function (snap) {
+    var loans = [];
+    snap.forEach(function (child) {
+      var d = child.val();
+      d.id = child.key;
+      loans.push(d);
+    });
+    loans.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+    printLoanRegister(loans);
+  });
+});
+
+function printLoanRegister(loans) {
+  var today = fmtDateDMY(todayStr());
+  var activeCount = 0, closedCount = 0, totalAmt = 0;
+  loans.forEach(function (l) {
+    if (l.status === 'active') { activeCount++; totalAmt += Number(l.loanAmount) || 0; }
+    else closedCount++;
+  });
+
+  var rows = '';
+  loans.forEach(function (l, idx) {
+    var items = (l.items || []).filter(function (i) { return i && i.desc; });
+    var itemStr = items.map(function (i) { return i.desc + (i.pcs > 1 ? ' ×' + i.pcs : ''); }).join(', ') || '—';
+    var netWt = items.reduce(function (s, i) { return s + (Number(i.net) || 0); }, 0);
+    var status = l.status === 'active'
+      ? '<span style="color:#1a7a1a; font-weight:700;">Active</span>'
+      : '<span style="color:#555;">Closed</span>';
+    var closingAmt = (l.status === 'closed' && l.closing)
+      ? fmtMoney(l.closing.totalReceived) : '—';
+    var totalPaid = paymentsArray(l).reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
+
+    rows += '<tr>' +
+      '<td style="text-align:center">' + (idx + 1) + '</td>' +
+      '<td>' + (l.receiptNo || '') + '</td>' +
+      '<td>' + fmtDateDMY(l.loanDate) + '</td>' +
+      '<td><strong>' + escapeHtml(l.customerName || '') + '</strong><br><span style="font-size:8px; color:#555">' + escapeHtml(l.mobile || '') + '</span></td>' +
+      '<td style="font-size:8px">' + escapeHtml(itemStr) + '</td>' +
+      '<td style="text-align:center">' + (netWt ? netWt.toFixed(2) + 'g' : '—') + '</td>' +
+      '<td style="text-align:right; font-weight:700">' + fmtMoney(l.loanAmount) + '</td>' +
+      '<td style="text-align:center">' + l.interestRate + '%</td>' +
+      '<td>' + fmtDateDMY(l.dueDate) + '</td>' +
+      '<td style="text-align:right; color:#1a5f7a">' + (totalPaid ? fmtMoney(totalPaid) : '—') + '</td>' +
+      '<td style="text-align:center">' + status + '</td>' +
+      '<td style="text-align:right">' + closingAmt + '</td>' +
+      '</tr>';
+  });
+
+  var html = '<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8">' +
+    '<title>Loan Register - ' + today + '</title><style>' +
+    '* { margin:0; padding:0; box-sizing:border-box; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }' +
+    'body { font-family: Arial, sans-serif; font-size: 9px; color: #000; padding: 8mm; }' +
+    '@page { size: A4 landscape; margin: 6mm; }' +
+    '@media print { @page { size: A4 landscape; margin: 6mm; } }' +
+    '.header { text-align:center; border-bottom: 2px solid #000; padding-bottom: 5px; margin-bottom: 8px; }' +
+    '.header h1 { font-size: 18px; font-weight: 800; }' +
+    '.header h2 { font-size: 11px; font-weight: 700; margin-top: 2px; }' +
+    '.header p { font-size: 8px; margin-top: 2px; }' +
+    '.summary { display:flex; gap:20px; margin-bottom:8px; font-size:9px; font-weight:700; }' +
+    '.summary span { border: 1px solid #000; padding: 3px 10px; }' +
+    'table { width:100%; border-collapse:collapse; font-size:8.5px; }' +
+    'th { background:#000; color:#fff; padding:4px 3px; text-align:center; border:1px solid #000; font-size:7.5px; font-weight:700; text-transform:uppercase; white-space:nowrap; }' +
+    'td { padding:3px 3px; border:1px solid #999; vertical-align:middle; }' +
+    'tr:nth-child(even) td { background:#f5f5f5; }' +
+    '.footer { margin-top:10px; border-top:1px solid #000; padding-top:6px; font-size:8px; display:flex; justify-content:space-between; }' +
+    '</style></head><body>' +
+    '<div class="header">' +
+    '<h1>New Rajlaxmi Jewelers</h1>' +
+    '<h2>JKG Finance and Services — सोने तारण कर्ज नोंदवही / Gold Loan Register</h2>' +
+    '<p>मुख्य बाजारपेठ, लोहगाव, पुणे - 411047 | दूरध्वनी: 9322889839 | परवाना क्र.: पुणे शहर ५/२०२६/०५६२</p>' +
+    '<p>मुद्रण दिनांक / Print Date: ' + today + '</p>' +
+    '</div>' +
+    '<div class="summary">' +
+    '<span>एकूण नोंदी / Total Records: <strong>' + loans.length + '</strong></span>' +
+    '<span>सक्रिय कर्ज / Active: <strong>' + activeCount + '</strong></span>' +
+    '<span>बंद कर्ज / Closed: <strong>' + closedCount + '</strong></span>' +
+    '<span>सक्रिय कर्जाची रक्कम / Active Outstanding: <strong>' + fmtMoney(totalAmt) + '</strong></span>' +
+    '</div>' +
+    '<table><thead><tr>' +
+    '<th>#</th><th>Receipt No.</th><th>Date</th><th>Customer</th><th>Items</th>' +
+    '<th>Net Wt</th><th>Loan Amt</th><th>Int%</th><th>Due Date</th>' +
+    '<th>Paid</th><th>Status</th><th>Closing Amt</th>' +
+    '</tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<div class="footer">' +
+    '<span>New Rajlaxmi Jewelers | JKG Finance and Services</span>' +
+    '<span>अधिकृत सही / Authorized Signature: ________________________</span>' +
+    '</div>' +
+    '<script>window.onload=function(){ setTimeout(function(){ window.print(); }, 400); };<\/script>' +
+    '</body></html>';
+
+  var w = window.open('', '_blank');
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
 }
