@@ -1596,23 +1596,23 @@ function printLoanRegister(loans) {
   });
 
   // Grand total row
-  rows += '<tr style="background:#000; color:#fff; font-weight:800;">' +
-    '<td colspan="5" style="text-align:right; padding:5px 4px; color:#fff; font-size:9px;">एकूण / GRAND TOTAL (' + loans.length + ' loans)</td>' +
-    '<td style="text-align:center; color:#fff;">' + grandNetWt.toFixed(2) + 'g</td>' +
-    '<td style="text-align:right; color:#fff;">' + fmtMoney(grandLoanAmt) + '</td>' +
-    '<td style="color:#fff;">—</td>' +
-    '<td style="color:#fff;">—</td>' +
-    '<td style="text-align:right; color:#fff;">' + (grandPaid ? fmtMoney(grandPaid) : '—') + '</td>' +
-    '<td style="text-align:center; color:#fff;">Active: ' + activeCount + ' | Closed: ' + closedCount + '</td>' +
-    '<td style="text-align:right; color:#fff;">' + (grandClosing ? fmtMoney(grandClosing) : '—') + '</td>' +
+  rows += '<tr style="-webkit-print-color-adjust:exact; print-color-adjust:exact; background:#1a1a1a !important; color:#ffffff !important; font-weight:800; page-break-inside:avoid;">' +
+    '<td colspan="5" style="text-align:right; padding:6px 4px; background:#1a1a1a; color:#ffffff; font-size:9.5px; border:1.5px solid #000; font-weight:800;">एकूण / GRAND TOTAL &nbsp;(' + loans.length + ' Loans)</td>' +
+    '<td style="text-align:center; background:#1a1a1a; color:#ffffff; border:1.5px solid #000; font-weight:800;">' + grandNetWt.toFixed(2) + 'g</td>' +
+    '<td style="text-align:right; background:#1a1a1a; color:#ffffff; border:1.5px solid #000; font-weight:800;">' + fmtMoney(grandLoanAmt) + '</td>' +
+    '<td style="background:#1a1a1a; color:#ffffff; border:1.5px solid #000;">—</td>' +
+    '<td style="background:#1a1a1a; color:#ffffff; border:1.5px solid #000;">—</td>' +
+    '<td style="text-align:right; background:#1a1a1a; color:#ffffff; border:1.5px solid #000; font-weight:800;">' + (grandPaid ? fmtMoney(grandPaid) : '—') + '</td>' +
+    '<td style="text-align:center; background:#1a1a1a; color:#ffffff; border:1.5px solid #000; font-size:8px;">Active: ' + activeCount + '<br>Closed: ' + closedCount + '</td>' +
+    '<td style="text-align:right; background:#1a1a1a; color:#ffffff; border:1.5px solid #000; font-weight:800;">' + (grandClosing ? fmtMoney(grandClosing) : '—') + '</td>' +
     '</tr>';
 
   var html = '<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8">' +
     '<title>Loan Register - ' + today + '</title><style>' +
     '* { margin:0; padding:0; box-sizing:border-box; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }' +
-    'body { font-family: Arial, sans-serif; font-size: 9px; color: #000; padding: 8mm; }' +
-    '@page { size: A4 landscape; margin: 6mm; }' +
-    '@media print { @page { size: A4 landscape; margin: 6mm; } }' +
+    'body { font-family: Arial, sans-serif; font-size: 9px; color: #000; padding: 8mm; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }' +
+    '@page { size: A4 landscape; margin: 8mm; }' +
+    '@media print { @page { size: A4 landscape; margin: 8mm; } body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } }' +
     '.header { text-align:center; border-bottom: 2px solid #000; padding-bottom: 5px; margin-bottom: 8px; }' +
     '.header h1 { font-size: 18px; font-weight: 800; }' +
     '.header h2 { font-size: 11px; font-weight: 700; margin-top: 2px; }' +
