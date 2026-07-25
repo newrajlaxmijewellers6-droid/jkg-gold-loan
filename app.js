@@ -1543,6 +1543,7 @@ function printLoanRegister(loans) {
   });
 
   var rows = '';
+  var grandNetWt = 0, grandLoanAmt = 0, grandPaid = 0, grandClosing = 0;
   loans.forEach(function (l, idx) {
     var items = (l.items || []).filter(function (i) { return i && i.desc; });
     var itemStr = items.map(function (i) { return i.desc + (i.pcs > 1 ? ' ×' + i.pcs : ''); }).join(', ') || '—';
@@ -1568,7 +1569,24 @@ function printLoanRegister(loans) {
       '<td style="text-align:center">' + status + '</td>' +
       '<td style="text-align:right">' + closingAmt + '</td>' +
       '</tr>';
+
+    grandNetWt += netWt;
+    grandLoanAmt += Number(l.loanAmount) || 0;
+    grandPaid += totalPaid;
+    if (l.status === 'closed' && l.closing) grandClosing += Number(l.closing.totalReceived) || 0;
   });
+
+  // Grand total row
+  rows += '<tr style="background:#000; color:#fff; font-weight:800;">' +
+    '<td colspan="5" style="text-align:right; padding:5px 4px; color:#fff; font-size:9px;">एकूण / GRAND TOTAL (' + loans.length + ' loans)</td>' +
+    '<td style="text-align:center; color:#fff;">' + grandNetWt.toFixed(2) + 'g</td>' +
+    '<td style="text-align:right; color:#fff;">' + fmtMoney(grandLoanAmt) + '</td>' +
+    '<td style="color:#fff;">—</td>' +
+    '<td style="color:#fff;">—</td>' +
+    '<td style="text-align:right; color:#fff;">' + (grandPaid ? fmtMoney(grandPaid) : '—') + '</td>' +
+    '<td style="text-align:center; color:#fff;">Active: ' + activeCount + ' | Closed: ' + closedCount + '</td>' +
+    '<td style="text-align:right; color:#fff;">' + (grandClosing ? fmtMoney(grandClosing) : '—') + '</td>' +
+    '</tr>';
 
   var html = '<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8">' +
     '<title>Loan Register - ' + today + '</title><style>' +
