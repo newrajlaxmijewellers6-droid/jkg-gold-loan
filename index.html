@@ -169,6 +169,41 @@
     <div class="page active" id="page-dashboard">
       <h1 class="page-title">Dashboard</h1>
       <div class="page-sub">New Rajlaxmi Jewelers &middot; JKG Finance and Services</div>
+
+      <!-- GOLD RATE PANEL -->
+      <div class="panel" style="margin-bottom:14px; background:var(--parchment-deep); border:1.5px solid var(--hairline);">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <div>
+            <span style="font-size:14px; font-weight:700; color:var(--maroon);">📊 आजचे सोन्याचे भाव / Today's Gold Rates</span>
+            <span id="dash-rate-time" style="font-size:10px; color:var(--ink-soft); margin-left:10px;"></span>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-sm btn-outline" id="dash-fetch-rate">🔄 भाव आणा / Fetch Rate</button>
+            <a href="https://www.goodreturns.in/gold-rates/pune.html" target="_blank" class="btn btn-sm btn-outline" style="text-decoration:none; font-size:11px;">📍 Pune Local</a>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px;" id="dash-rate-cards">
+          <div class="card accent" style="margin:0; text-align:center;">
+            <div class="label">24K (999) ₹/gm</div>
+            <div class="value" id="dash-rate-24k" style="font-size:18px;">—</div>
+          </div>
+          <div class="card accent" style="margin:0; text-align:center;">
+            <div class="label">22K (916) ₹/gm</div>
+            <div class="value" id="dash-rate-22k" style="font-size:18px;">—</div>
+          </div>
+          <div class="card accent" style="margin:0; text-align:center;">
+            <div class="label">18K (750) ₹/gm</div>
+            <div class="value" id="dash-rate-18k" style="font-size:18px;">—</div>
+          </div>
+          <div class="card accent" style="margin:0; text-align:center;">
+            <div class="label">Silver 999 ₹/gm</div>
+            <div class="value" id="dash-rate-silver" style="font-size:18px; color:var(--ink-soft);">—</div>
+          </div>
+        </div>
+        <div id="dash-rate-status" style="font-size:10px; color:var(--ink-soft); margin-top:6px;"></div>
+      </div>
+
+      <!-- STATS -->
       <div class="cards">
         <div class="card accent"><div class="label">Active Loans</div><div class="value" id="stat-active">0</div></div>
         <div class="card accent"><div class="label">Outstanding Amount</div><div class="value" id="stat-outstanding">₹0</div></div>

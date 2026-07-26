@@ -301,62 +301,81 @@ document.getElementById('nl-apply-suggested').addEventListener('click', function
 
 function setRateStatus(msg, isError) {
   var el = document.getElementById('nl-rate-status');
-  el.innerHTML = msg;
-  el.style.color = isError ? '#B3261E' : 'var(--ink-soft)';
+  if (el) { el.innerHTML = msg; el.style.color = isError ? '#B3261E' : 'var(--ink-soft)'; }
 }
 
-document.getElementById('nl-fetch-rate').addEventListener('click', function () {
-  var btn = this;
-  btn.disabled = true;
-  btn.textContent = '⏳ Fetching...';
-  setRateStatus('Fetching live gold rate...');
+function setDashRateStatus(msg, isError) {
+  var el = document.getElementById('dash-rate-status');
+  if (el) { el.innerHTML = msg; el.style.color = isError ? '#B3261E' : 'var(--ink-soft)'; }
+}
+
+function fetchLiveGoldRate(calledFrom) {
+  var isNewLoan = calledFrom === 'newloan';
+  var btn = document.getElementById(isNewLoan ? 'nl-fetch-rate' : 'dash-fetch-rate');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Fetching...'; }
 
   Promise.all([
     fetch('https://api.gold-api.com/price/XAU').then(function (r) { return r.json(); }),
     fetch('https://api.gold-api.com/price/XAG').then(function (r) { return r.json(); }),
     fetch('https://open.er-api.com/v6/latest/USD').then(function (r) { return r.json(); })
   ]).then(function (results) {
-    var goldData = results[0];
-    var silverData = results[1];
-    var fxData = results[2];
-    var usdPerOz = Number(goldData.price);
-    var usdPerOzSilver = Number(silverData.price);
-    var usdToInr = Number(fxData.rates && fxData.rates.INR);
-    if (!usdPerOz || !usdToInr) throw new Error('Invalid data received');
+    var usdPerOz = Number(results[0].price);
+    var usdPerOzSilver = Number(results[1].price);
+    var usdToInr = Number(results[2].rates && results[2].rates.INR);
+    if (!usdPerOz || !usdToInr) throw new Error('Invalid data');
 
-    // Calculate per-gram rates for all purities
     var inrPerGram24k = (usdPerOz * usdToInr) / 31.1034768;
-    var inrPerGram22k = inrPerGram24k * (22 / 24);      // 916
-    var inrPerGram18k = inrPerGram24k * (18 / 24);      // 750
-    var inrPerGram14k = inrPerGram24k * (14 / 24);      // 585
+    var inrPerGram22k = inrPerGram24k * (22 / 24);
+    var inrPerGram18k = inrPerGram24k * (18 / 24);
     var inrPerGramSilver = (usdPerOzSilver * usdToInr) / 31.1034768;
-
-    // Update market rate display box
-    document.getElementById('nl-market-rates-box').style.display = 'block';
-    document.getElementById('rate-24k').textContent = '₹' + Math.round(inrPerGram24k).toLocaleString('en-IN');
-    document.getElementById('rate-22k').textContent = '₹' + Math.round(inrPerGram22k).toLocaleString('en-IN');
-    document.getElementById('rate-18k').textContent = '₹' + Math.round(inrPerGram18k).toLocaleString('en-IN');
-    document.getElementById('rate-14k').textContent = '₹' + Math.round(inrPerGram14k).toLocaleString('en-IN');
-    document.getElementById('rate-silver').textContent = '₹' + Math.round(inrPerGramSilver).toLocaleString('en-IN');
-    document.getElementById('rate-usd-inr').textContent = '₹' + Number(usdToInr).toFixed(2);
-    document.getElementById('rate-usd-oz').textContent = '$' + Math.round(usdPerOz).toLocaleString();
     var now = new Date();
-    document.getElementById('rate-time').textContent = now.toLocaleTimeString('en-IN');
+    var timeStr = now.toLocaleTimeString('en-IN');
 
-    // Set 22K in the loan calculation field
+    // Update dashboard rate cards
+    var d = document.getElementById('dash-rate-24k');
+    if (d) d.textContent = '₹' + Math.round(inrPerGram24k).toLocaleString('en-IN');
+    d = document.getElementById('dash-rate-22k');
+    if (d) d.textContent = '₹' + Math.round(inrPerGram22k).toLocaleString('en-IN');
+    d = document.getElementById('dash-rate-18k');
+    if (d) d.textContent = '₹' + Math.round(inrPerGram18k).toLocaleString('en-IN');
+    d = document.getElementById('dash-rate-silver');
+    if (d) d.textContent = '₹' + Math.round(inrPerGramSilver).toLocaleString('en-IN');
+    d = document.getElementById('dash-rate-time');
+    if (d) d.textContent = 'Updated: ' + timeStr;
+    setDashRateStatus('✅ Live rate fetched at ' + timeStr + ' &nbsp;|&nbsp; <a href="https://www.goodreturns.in/gold-rates/pune.html" target="_blank" style="color:var(--maroon);">📍 Check Pune local rate</a>');
+
+    // Update new loan form rate display boxes
+    var boxes = {
+      'nl-market-rates-box': true, 'rate-24k': '₹' + Math.round(inrPerGram24k).toLocaleString('en-IN'),
+      'rate-22k': '₹' + Math.round(inrPerGram22k).toLocaleString('en-IN'),
+      'rate-18k': '₹' + Math.round(inrPerGram18k).toLocaleString('en-IN'),
+      'rate-14k': '₹' + Math.round(inrPerGram24k * 14 / 24).toLocaleString('en-IN'),
+      'rate-silver': '₹' + Math.round(inrPerGramSilver).toLocaleString('en-IN'),
+      'rate-usd-inr': '₹' + Number(usdToInr).toFixed(2),
+      'rate-usd-oz': '$' + Math.round(usdPerOz).toLocaleString(),
+      'rate-time': timeStr
+    };
+    var box = document.getElementById('nl-market-rates-box');
+    if (box) box.style.display = 'block';
+    ['rate-24k','rate-22k','rate-18k','rate-14k','rate-silver','rate-usd-inr','rate-usd-oz','rate-time'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = boxes[id];
+    });
+
     document.getElementById('nl-gold-rate').value = Math.round(inrPerGram22k);
     document.querySelectorAll('#nl-items-body tr').forEach(function (tr) { autoFillItemValue(tr); });
     recalcValuation();
-
-    setRateStatus('✅ Updated at ' + now.toLocaleTimeString('en-IN') + ' — International spot price + live USD/INR rate. ' +
-      '<a href="https://www.goodreturns.in/gold-rates/pune.html" target="_blank" style="color:var(--maroon); font-weight:700; text-decoration:underline;">📍 Pune ka local rate dekho (Goodreturns)</a> — local rate thoda alag ho sakta hai, usse override kar sakte ho.');
+    setRateStatus('✅ Updated at ' + timeStr + ' &nbsp;|&nbsp; <a href="https://www.goodreturns.in/gold-rates/pune.html" target="_blank" style="color:var(--maroon);">📍 Pune Local Rate</a>');
   }).catch(function (err) {
-    setRateStatus('Could not fetch live rate. Please enter manually. (' + err.message + ')', true);
+    setDashRateStatus('Could not fetch rate. Check internet. (' + err.message + ')', true);
+    setRateStatus('Could not fetch live rate. Please enter manually.', true);
   }).finally(function () {
-    btn.disabled = false;
-    btn.textContent = '🔄 भाव आणा / Fetch Live Rate';
+    if (btn) { btn.disabled = false; btn.textContent = isNewLoan ? '🔄 भाव आणा / Fetch Live Rate' : '🔄 भाव आणा / Fetch Rate'; }
   });
-});
+}
+
+document.getElementById('nl-fetch-rate').addEventListener('click', function () { fetchLiveGoldRate('newloan'); });
+document.getElementById('dash-fetch-rate').addEventListener('click', function () { fetchLiveGoldRate('dashboard'); });
 
 /* defaults */
 function nlResetForm() {
@@ -831,6 +850,7 @@ function loadDashboardStats() {
   });
 }
 loadDashboardStats();
+setTimeout(function () { if (document.getElementById('dash-fetch-rate')) fetchLiveGoldRate('dashboard'); }, 1200);
 
 /* ============================================================
    PRINT MODAL
